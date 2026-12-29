@@ -62,8 +62,9 @@ function Init() {
     });
 
     // input setup
-    SetupKeyboardEvents();
-    SetupMouseEvents();
+    Input.SetupKeyboardEvents();
+    Input.SetupMouseEvents(canvas);
+    Input.SetupGamepadEvents();
 
     gameboy.Initialize(canvas, ctx);
 

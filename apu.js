@@ -1,8 +1,107 @@
+class AudioRingBuffer {
+    constructor(capacity = 8192) {
+        this.capacity = capacity;
+        this.buffer = new Float32Array(capacity);
+        this.readIndex = 0;
+        this.writeIndex = 0;
+        this.count = 0;
+    }
+
+    push(sample) {
+        this.buffer[this.writeIndex] = sample;
+        this.writeIndex = (this.writeIndex + 1) % this.capacity;
+        if (this.count === this.capacity) {
+            // Buffer full: drop oldest sample
+            this.readIndex = (this.readIndex + 1) % this.capacity;
+        } else {
+            this.count++;
+        }
+    }
+
+    pop() {
+        if (this.count === 0) {
+            return 0;
+        }
+        const sample = this.buffer[this.readIndex];
+        this.readIndex = (this.readIndex + 1) % this.capacity;
+        this.count--;
+        return sample;
+    }
+
+    drainAll() {
+        const result = new Float32Array(this.count);
+        for (let i = 0; i < result.length; i++) {
+            result[i] = this.pop();
+        }
+        return result;
+    }
+
+    clear() {
+        this.readIndex = 0;
+        this.writeIndex = 0;
+        this.count = 0;
+    }
+}
+
+const WATBOY_AUDIO_WORKLET_CODE = `
+class WatboyAudioProcessor extends AudioWorkletProcessor {
+    constructor() {
+        super();
+        this.capacity = 16384;
+        this.buffer = new Float32Array(this.capacity);
+        this.readIndex = 0;
+        this.writeIndex = 0;
+        this.count = 0;
+
+        this.port.onmessage = (event) => {
+            const data = event.data;
+            if (data && data.type === 'clear') {
+                this.readIndex = 0;
+                this.writeIndex = 0;
+                this.count = 0;
+                return;
+            }
+            if (data instanceof Float32Array) {
+                for (let i = 0; i < data.length; i++) {
+                    this.buffer[this.writeIndex] = data[i];
+                    this.writeIndex = (this.writeIndex + 1) % this.capacity;
+                    if (this.count === this.capacity) {
+                        this.readIndex = (this.readIndex + 1) % this.capacity;
+                    } else {
+                        this.count++;
+                    }
+                }
+            }
+        };
+    }
+
+    process(inputs, outputs) {
+        const output = outputs[0][0];
+        if (!output) return true;
+
+        for (let i = 0; i < output.length; i++) {
+            if (this.count > 0) {
+                output[i] = this.buffer[this.readIndex];
+                this.readIndex = (this.readIndex + 1) % this.capacity;
+                this.count--;
+            } else {
+                output[i] = 0;
+            }
+        }
+        return true;
+    }
+}
+registerProcessor('watboy-audio-processor', WatboyAudioProcessor);
+`;
+
 class APU {
     constructor(cpu) {
         this.cpu = cpu;
         this.audioContext = null;
-        this.scriptNode = null;
+        this.workletNode = null;
+        this.scriptNode = null; // Fallback only when AudioWorklet is unavailable
+        this._usingWorklet = false;
+        this._audioNodePromise = null;
         this.enabled = true; // Audio enabled by default
 
         this.frameSequencerClock = 0;
@@ -15,17 +114,22 @@ class APU {
         this.vinRight = false;
         this.soundPanning = 0xFF;
 
-        // Sample buffering for proper timing
-        this.sampleBuffer = [];
+        // Ring buffer and batching for AudioWorklet transfer
+        this.sampleBuffer = new AudioRingBuffer(8192);
+        this.workletBatchSize = 256;
+        this.workletBatch = new Float32Array(this.workletBatchSize);
+        this.workletBatchIndex = 0;
         this.sampleClock = 0;
         this.samplesPerCycle = 0; // Will be calculated based on sample rate
 
         // Add a check to resume audio context on user interaction
-        document.addEventListener('click', () => {
-            if (this.audioContext && this.audioContext.state === 'suspended') {
-                this.audioContext.resume();
-            }
-        }, { once: true });
+        if (typeof document !== 'undefined') {
+            document.addEventListener('click', () => {
+                if (this.audioContext && this.audioContext.state === 'suspended' && this.enabled) {
+                    this.audioContext.resume();
+                }
+            }, { once: true });
+        }
     }
 
     Initialize() {
@@ -38,34 +142,92 @@ class APU {
         // Calculate how many samples we need per CPU cycle
         // Game Boy CPU runs at 4.194304 MHz
         this.samplesPerCycle = this.sampleRate / 4194304;
-        
-        // Buffer size of 4096 is a good balance between latency and performance
-        this.scriptNode = this.audioContext.createScriptProcessor(4096, 0, 1);
-        this.scriptNode.onaudioprocess = this.ProcessAudio.bind(this);
 
-        // Channels 1 & 2: Use an OscillatorNode with type 'square' to generate the sound.
-        // Use a GainNode to control the volume. The volume envelope is implemented by
-        // changing gainNode.gain.value over time. The frequency sweep is implemented by
-        // changing oscillatorNode.frequency.value over time.
+        // Channels 1 & 2: Square wave channels with volume envelope (and sweep on ch1)
         this.channel1 = new Channel1(this.audioContext, this.cpu);
         this.channel2 = new Channel2(this.audioContext, this.cpu);
-        // Channel 3: Use an AudioBuffer to store the 32-sample waveform. An AudioBufferSourceNode
-        // plays this buffer in a loop. The frequency is controlled by changing the playbackRate
-        // of the source node.
+        // Channel 3: 32-sample programmable wave RAM channel
         this.channel3 = new Channel3(this.audioContext, this.cpu);
-        // Channel 4: The most accurate way is to use an AudioWorkletNode to generate the noise 
-        // according to the Game Boy's algorithm. A simpler starting point is to create an
-        // AudioBuffer filled with white noise and play it back with an AudioBufferSourceNode
+        // Channel 4: LFSR noise channel
         this.channel4 = new Channel4(this.audioContext, this.cpu);
 
-        this.scriptNode.connect(this.audioContext.destination);
+        this._initializeAudioOutput();
+    }
+
+    _initializeAudioOutput() {
+        if (this._audioNodePromise || !this.audioContext) {
+            return;
+        }
+
+        if (this.audioContext.audioWorklet && typeof AudioWorkletNode !== 'undefined') {
+            const blob = new Blob([WATBOY_AUDIO_WORKLET_CODE], { type: 'application/javascript' });
+            const workletUrl = URL.createObjectURL(blob);
+
+            this._audioNodePromise = this.audioContext.audioWorklet.addModule(workletUrl)
+                .then(() => {
+                    URL.revokeObjectURL(workletUrl);
+                    this.workletNode = new AudioWorkletNode(this.audioContext, 'watboy-audio-processor', {
+                        numberOfInputs: 0,
+                        numberOfOutputs: 1,
+                        outputChannelCount: [1]
+                    });
+                    this._usingWorklet = true;
+
+                    // Forward any samples generated while the worklet was loading
+                    if (this.sampleBuffer.count > 0) {
+                        const pending = this.sampleBuffer.drainAll();
+                        this.workletNode.port.postMessage(pending, [pending.buffer]);
+                    }
+
+                    if (this.enabled) {
+                        this.workletNode.connect(this.audioContext.destination);
+                    }
+                })
+                .catch((err) => {
+                    URL.revokeObjectURL(workletUrl);
+                    console.warn('AudioWorklet failed to initialize, falling back to ScriptProcessorNode:', err);
+                    this._initializeScriptProcessorFallback();
+                });
+        } else {
+            this._initializeScriptProcessorFallback();
+        }
+    }
+
+    _initializeScriptProcessorFallback() {
+        if (this.scriptNode || !this.audioContext) {
+            return;
+        }
+        // Fallback buffer size of 4096 backed by the O(1) AudioRingBuffer
+        this.scriptNode = this.audioContext.createScriptProcessor(4096, 0, 1);
+        this.scriptNode.onaudioprocess = this.ProcessAudio.bind(this);
+        if (this.enabled) {
+            this.scriptNode.connect(this.audioContext.destination);
+        }
+    }
+
+    _flushWorkletBatch() {
+        if (!this.workletNode || this.workletBatchIndex === 0) {
+            return;
+        }
+        const chunk = this.workletBatchIndex === this.workletBatchSize
+            ? this.workletBatch
+            : this.workletBatch.slice(0, this.workletBatchIndex);
+        this.workletNode.port.postMessage(chunk, [chunk.buffer]);
+        this.workletBatch = new Float32Array(this.workletBatchSize);
+        this.workletBatchIndex = 0;
     }
 
     SetEnabled(enabled) {
         this.enabled = enabled;
         
         if (!enabled) {
-            // Disable audio
+            // Disable audio and clear queued buffers
+            this.sampleBuffer.clear();
+            this.workletBatchIndex = 0;
+            if (this.workletNode) {
+                this.workletNode.port.postMessage({ type: 'clear' });
+                this.workletNode.disconnect();
+            }
             if (this.scriptNode && this.audioContext) {
                 this.scriptNode.disconnect();
             }
@@ -77,7 +239,9 @@ class APU {
             // Enable audio
             if (this.audioContext) {
                 this.audioContext.resume();
-                if (this.scriptNode) {
+                if (this.workletNode) {
+                    this.workletNode.connect(this.audioContext.destination);
+                } else if (this.scriptNode) {
                     this.scriptNode.connect(this.audioContext.destination);
                 }
             }
@@ -89,17 +253,11 @@ class APU {
     }
 
     ProcessAudio(audioProcessingEvent) {
-        // The output buffer to be filled
+        // Fallback ScriptProcessorNode callback using O(1) ring buffer
         const outputBuffer = audioProcessingEvent.outputBuffer.getChannelData(0);
 
         for (let i = 0; i < outputBuffer.length; i++) {
-            // If we have buffered samples, use them
-            if (this.sampleBuffer.length > 0) {
-                outputBuffer[i] = this.sampleBuffer.shift();
-            } else {
-                // No samples available - output silence
-                outputBuffer[i] = 0;
-            }
+            outputBuffer[i] = this.sampleBuffer.pop();
         }
     }
 
@@ -118,14 +276,6 @@ class APU {
         const mixedSample = (ch1_sample + ch2_sample + ch3_sample + ch4_sample) * masterVolume / 4.0;
 
         return Math.max(-1.0, Math.min(1.0, mixedSample)); // Clamp to prevent distortion
-    }
-
-    WriteRegister(address, value) {
-        // This is where you'll delegate writes to the correct channel
-        // For example:
-        if (address >= 0xFF10 && address <= 0xFF14) {
-            this.channel1.WriteRegister(address, value);
-        }
     }
 
     AdvanceChannelPhases() {
@@ -157,8 +307,8 @@ class APU {
     }
 
     Update(cycles) {
-        // Skip all audio processing if audio is disabled
-        if (!this.enabled) {
+        // Skip all audio processing if audio is disabled or uninitialized
+        if (!this.enabled || !this.channel1 || this.samplesPerCycle <= 0) {
             return;
         }
 
@@ -177,11 +327,13 @@ class APU {
             
             // Generate and buffer the sample (channels handle their own phase advancement)
             const sample = this.GenerateSample();
-            this.sampleBuffer.push(sample);
-            
-            // Limit buffer size to prevent memory issues
-            if (this.sampleBuffer.length > 8192) {
-                this.sampleBuffer.shift(); // Remove oldest sample
+            if (this._usingWorklet && this.workletNode) {
+                this.workletBatch[this.workletBatchIndex++] = sample;
+                if (this.workletBatchIndex >= this.workletBatchSize) {
+                    this._flushWorkletBatch();
+                }
+            } else {
+                this.sampleBuffer.push(sample);
             }
         }
 
@@ -215,39 +367,41 @@ class APU {
     }
 
     WriteRegister(address, value) {
-        // This is where you'll delegate writes to the correct channel
-        // For example:
-        if (address >= 0xFF10 && address <= 0xFF14) {
-            this.channel1.WriteRegister(address, value);
-        }
-        if (address >= 0xFF16 && address <= 0xFF19) {
-            this.channel2.WriteRegister(address, value);
-        }
-        // Channel 3 registers (including wave RAM)
-        if ((address >= 0xFF1A && address <= 0xFF1E) || (address >= 0xFF30 && address <= 0xFF3F)) {
-            this.channel3.WriteRegister(address, value);
-        }
-        // Channel 4 registers
-        if (address >= 0xFF20 && address <= 0xFF23) {
-            this.channel4.WriteRegister(address, value);
-        }
-
         // Master volume and mixing control
         if (address === 0xFF24) { // NR50: Master Volume & VIN Panning
             this.leftVolume = (value >> 4) & 0x07;
             this.rightVolume = value & 0x07;
             this.vinLeft = (value & 0x80) !== 0;
             this.vinRight = (value & 0x40) !== 0;
+            return;
         }
 
         if (address === 0xFF25) { // NR51: Sound Panning
             this.soundPanning = value;
+            return;
         }
 
         // Master sound control
         if (address === 0xFF26) {
             if ((value & 0x80) === 0)
                 this.StopAll();
+            return;
+        }
+
+        if (!this.channel1) return;
+
+        // Channel 1 registers
+        if (address >= 0xFF10 && address <= 0xFF14) {
+            this.channel1.WriteRegister(address, value);
+        } else if (address >= 0xFF16 && address <= 0xFF19) {
+            // Channel 2 registers
+            this.channel2.WriteRegister(address, value);
+        } else if ((address >= 0xFF1A && address <= 0xFF1E) || (address >= 0xFF30 && address <= 0xFF3F)) {
+            // Channel 3 registers (including wave RAM)
+            this.channel3.WriteRegister(address, value);
+        } else if (address >= 0xFF20 && address <= 0xFF23) {
+            // Channel 4 registers
+            this.channel4.WriteRegister(address, value);
         }
     }
 

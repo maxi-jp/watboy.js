@@ -16,6 +16,7 @@ Test it on https://maxi-jp.github.io/watboy.js/
 *   **Cartridge Support:**
     *   ROM-only cartridges.
     *   MBC1 (Memory Bank Controller 1) cartridges.
+*   **Input Handling:** Uses the input system from [spark.js](https://github.com/maxi-jp/HTML5_Engine) (`input.js`), supporting keyboard and gamepad mapping (Xbox, standard, and 8BitDo controllers).
 *   **Debugging:**
     *   Live register and memory value display.
     *   Serial port output for test ROMs.
@@ -28,8 +29,8 @@ Test it on https://maxi-jp.github.io/watboy.js/
 
 ## TODO
 
--   [ ] Better audio suppor.
--   [ ] Gamepad input mapping.
+-   [ ] Better audio support (AudioWorklet + ring buffer done; stereo panning, noise timing, and DC-offset/accuracy improvements remaining).
+-   [x] Gamepad input mapping (via [spark.js](https://github.com/maxi-jp/HTML5_Engine)'s input system).
 -   [ ] Support for more advanced Memory Bank Controllers (MBC3, MBC5).
 -   [ ] Save data (SRAM) persistence.
 -   [ ] Save states (snapshots) and rewind functionality.
