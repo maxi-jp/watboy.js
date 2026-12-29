@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>WATBOY_JS</title>
+    <title>watboy.js</title>
     <link rel="stylesheet" href="styles.css">
     <script src="timer.js"></script>
     <script src="cpu.js"></script>
@@ -17,84 +17,146 @@
     <script src="input.js"></script>
 </head>
 <body>
-    <canvas id="myCanvas" width="160" height="144"></canvas>
-    <div id="options">
-        <input type="checkbox" name="showFPS" id="showFPS" checked/>
-        <label for="showFPS">Show FPS</label><br>
-        <input type="checkbox" name="enableAudio" id="enableAudio" checked/>
-        <label for="enableAudio">Enable Audio</label>
-    </div>
-    <div id="scale">
-        <p>Canvas Scale:</p>
-        <input type="radio" id="scale1" name="scale" value="1" checked/>
-        <label for="scale1">1x</label><br>
-        <input type="radio" id="scale2" name="scale" value="2"/>
-        <label for="scale2">2x</label><br>
-        <input type="radio" id="scale3" name="scale" value="3"/>
-        <label for="scale3">3x</label><br>
-        <input type="radio" id="scale4" name="scale" value="4"/>
-        <label for="scale4">4x</label><br>
-    </div>
-    <div id="palette">
-        <p>Color palette:</p>
-        <input type="radio" id="palette1" name="pallete" value="palette 1" checked/>
-        <label for="palette1">Pocket</label><br>
-        <input type="radio" id="palette2" name="pallete" value="palette 2"/>
-        <label for="palette2">DMG-01</label><br>
-        <input type="radio" id="palette3" name="pallete" value="palette 3"/>
-        <label for="palette3">Poltergasm Hollow</label><br>
-        <input type="radio" id="palette4" name="pallete" value="palette 4"/>
-        <label for="palette4">WildLeoKnight Muddysand</label><br>
-        <input type="radio" id="palette5" name="pallete" value="palette 5"/>
-        <label for="palette5">Kerrie Lake WhishGB</label><br>
-    </div>
-    <div>
-        <input type="file" name="fileInput" id="fileInput">
-    </div>
-    <div id="cpu">
-        <div id="serial">Serial: <span>empty</span></div>
-        <div id="savegame">Save (localStorage): <span id="save_status">no ROM loaded</span></div>
-        <div id="registers">
-            <p>Registers:</p>
-            <ul>
-                <li>A: <span id=reg_a></span></li>
-                <li>B: <span id=reg_b></span></li>
-                <li>C: <span id=reg_c></span></li>
-                <li>D: <span id=reg_d></span></li>
-                <li>E: <span id=reg_e></span></li>
-                <li>F: <span id=reg_f></span></li>
-                <li>H: <span id=reg_h></span></li>
-                <li>L: <span id=reg_l></span></li>
-                <li>Stack Pointer (SP): <span id=reg_sp></span></li>
-                <li>Program Counter (PC): <span id=reg_pc></span></li>
-            </ul>
-        </div>
+    <div class="app">
+        <header class="topbar">
+            <div class="brand">
+                <span class="brand-name">watboy.js</span>
+                <span class="badge">DMG-01 Test Bench</span>
+            </div>
 
-        <div id="flags">
-            <p>Flags:</p>
-            <ul>
-                <li>Interrups Enabled: <span id=flags_ie></span></li>
-            </ul>
-        </div>
+            <div class="topbar-actions" id="options">
+                <label class="btn-primary" for="fileInput">Load ROM (.gb)</label>
+                <input type="file" name="fileInput" id="fileInput" accept=".gb,.gbc" class="visually-hidden">
 
-        <div id="instructions">
-            <p>Instructions:</p>
-            <ul>
-                <li>Last instruction: <span id=last_inst></span></li>
-            </ul>
-        </div>
-    </div>
-    <div id="controls">
-        <p>Controls:</p>
-        <ul>
-            <li>S: continous run (after loading a ROM)</li>
-            <li>D: run one screen frame (if not in continous run)</li>
-            <li>Arrow keys (Up, Down, Left, Right): D-pad buttons</li>
-            <li>A: button A</li>
-            <li>Z: button B</li>
-            <li>Enter: button Start</li>
-            <li>Space bar: button Select</li>
-        </ul>
+                <label class="toggle">
+                    <input type="checkbox" name="showFPS" id="showFPS" checked>
+                    <span>Show FPS</span>
+                </label>
+
+                <label class="toggle">
+                    <input type="checkbox" name="enableAudio" id="enableAudio" checked>
+                    <span>Audio</span>
+                </label>
+            </div>
+        </header>
+
+        <main class="layout">
+            <section class="card screen-panel">
+                <div class="screen-frame">
+                    <canvas id="myCanvas" class="scale-2x" width="160" height="144"></canvas>
+                </div>
+
+                <div class="display-controls">
+                    <div class="control-group" id="scale">
+                        <div class="group-label">Scale</div>
+                        <div class="pill-group">
+                            <input type="radio" id="scale1" name="scale" value="1">
+                            <label for="scale1">1x</label>
+
+                            <input type="radio" id="scale2" name="scale" value="2" checked>
+                            <label for="scale2">2x</label>
+
+                            <input type="radio" id="scale3" name="scale" value="3">
+                            <label for="scale3">3x</label>
+
+                            <input type="radio" id="scale4" name="scale" value="4">
+                            <label for="scale4">4x</label>
+                        </div>
+                    </div>
+
+                    <div class="control-group" id="palette">
+                        <div class="group-label">Palette</div>
+                        <div class="pill-group">
+                            <input type="radio" id="palette1" name="pallete" value="palette 1" checked>
+                            <label for="palette1">Pocket</label>
+
+                            <input type="radio" id="palette2" name="pallete" value="palette 2">
+                            <label for="palette2">DMG-01</label>
+
+                            <input type="radio" id="palette3" name="pallete" value="palette 3">
+                            <label for="palette3">Hollow</label>
+
+                            <input type="radio" id="palette4" name="pallete" value="palette 4">
+                            <label for="palette4">Muddysand</label>
+
+                            <input type="radio" id="palette5" name="pallete" value="palette 5">
+                            <label for="palette5">WhishGB</label>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <aside class="sidebar">
+                <section class="card status-card">
+                    <div class="group-label">Status</div>
+
+                    <div class="status-row" id="savegame">
+                        <div class="status-label">Save (localStorage)</div>
+                        <span id="save_status" class="status-box">no ROM loaded</span>
+                    </div>
+
+                    <div class="status-row" id="serial">
+                        <div class="status-label">Serial Output</div>
+                        <span class="status-box serial-box">empty</span>
+                    </div>
+                </section>
+
+                <section class="card" id="cpu">
+                    <div class="card-header">
+                        <span class="group-label">CPU Registers</span>
+                        <span id="flags" class="ime-badge">IME: <span id="flags_ie">false</span></span>
+                    </div>
+
+                    <div id="registers">
+                        <ul class="reg-grid">
+                            <li><span class="reg-name">A</span><span id="reg_a">-</span></li>
+                            <li><span class="reg-name">F</span><span id="reg_f">-</span></li>
+                            <li><span class="reg-name">B</span><span id="reg_b">-</span></li>
+                            <li><span class="reg-name">C</span><span id="reg_c">-</span></li>
+                            <li><span class="reg-name">D</span><span id="reg_d">-</span></li>
+                            <li><span class="reg-name">E</span><span id="reg_e">-</span></li>
+                            <li><span class="reg-name">H</span><span id="reg_h">-</span></li>
+                            <li><span class="reg-name">L</span><span id="reg_l">-</span></li>
+                            <li><span class="reg-name">SP</span><span id="reg_sp">-</span></li>
+                            <li><span class="reg-name">PC</span><span id="reg_pc">-</span></li>
+                        </ul>
+                    </div>
+
+                    <div id="instructions" class="last-op">
+                        <span class="reg-name">Last op</span>
+                        <span id="last_inst">-</span>
+                    </div>
+                </section>
+
+                <section class="card" id="controls">
+                    <div class="group-label">Controls</div>
+                    <ul class="controls-grid">
+                        <li><kbd>Arrows</kbd> D-Pad</li>
+                        <li><kbd>A</kbd> / <kbd>Z</kbd> A / B</li>
+                        <li><kbd>Enter</kbd> Start</li>
+                        <li><kbd>Space</kbd> Select</li>
+                        <li><kbd>S</kbd> Run / Pause</li>
+                        <li><kbd>D</kbd> Step frame</li>
+                    </ul>
+                    <p class="controls-note">Gamepad: D-pad / Left stick, A/B, Start, Back</p>
+                </section>
+            </aside>
+        </main>
+
+        <footer class="footer">
+            <div>
+                <strong>watboy.js</strong> — a vanilla JavaScript Game Boy (DMG-01) emulator by
+                <a href="https://github.com/maxi-jp" target="_blank" rel="noopener noreferrer">maxi-jp</a>.
+            </div>
+            <div class="footer-links">
+                <a href="https://github.com/maxi-jp/watboy.js" target="_blank" rel="noopener noreferrer">GitHub Repo</a>
+                <span aria-hidden="true">·</span>
+                <a href="https://github.com/maxi-jp/HTML5_Engine" target="_blank" rel="noopener noreferrer">Input: spark.js</a>
+                <span aria-hidden="true">·</span>
+                <a href="demo.html">Demo Page</a>
+            </div>
+        </footer>
     </div>
 </body>
 </html>
+
