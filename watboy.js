@@ -114,6 +114,10 @@ function Loop(currentTime) {
     if (deltaTime > 1)
         return;
 
+    // Prevent spiral-of-death catch-up loops if a frame runs slow
+    if (acumDelta > GB_FRAME_TIME * 3)
+        acumDelta = GB_FRAME_TIME * 3;
+
     if (Input.IsKeyDown(KEY_S))
         continousRun = !continousRun;
 

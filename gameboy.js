@@ -35,6 +35,9 @@ class GameBoy {
         const cyclesPerFrame = 70224; // Number of CPU cycles per frame
         let totalCycles = 0;
 
+        // Poll host keyboard/gamepad state once per frame instead of per instruction
+        this.joypad.PollInput();
+
         while (totalCycles < cyclesPerFrame) {
             let cycles = 0;
 

@@ -53,6 +53,17 @@ class GameBoyGPU {
     }
 
     Update(cycles) {
+        // When LCD is disabled (LCDC bit 7 = 0), reset LY/mode and halt PPU progression
+        if ((this.lcdc & 0x80) === 0) {
+            this.modeClock = 0;
+            this.line = 0;
+            this.windowLineCounter = 0;
+            this.mode = GPU_MODES.HBLANK;
+            this.memory[0xFF44] = 0;
+            this.memory[0xFF41] &= 0xFC;
+            return;
+        }
+
         this.modeClock += cycles;
 
         switch (this.mode) {
@@ -65,7 +76,6 @@ class GameBoyGPU {
                     if (this.line === 144) {
                         this.SetMode(GPU_MODES.VBLANK);
                         this.cpu.RequestInterrupt(this.cpu.INT.VBLANK);
-                        this.DrawFrame(); // Render the completed frame
                     }
                     else {
                         this.SetMode(GPU_MODES.OAM_SEARCH);
@@ -101,8 +111,8 @@ class GameBoyGPU {
                     this.DrawScanline();
                     this.SetMode(GPU_MODES.HBLANK);
 
-                    // Increment window line counter if window is visible on this line
-                    if ((this.lcdc & 0x20) && this.line >= this.wy && this.wx <= 166) {
+                    // Increment window line counter if window is visible on this line (WX 0..166 -> wx <= 159)
+                    if ((this.lcdc & 0x20) && this.line >= this.wy && this.wx <= 159) {
                         this.windowLineCounter++;
                     }
                 }
@@ -410,10 +420,20 @@ class GameBoyGPU {
     }
 
     HandleLcdcWrite(value) {
+        const lcdWasOn = (this.memory[0xFF40] & 0x80) !== 0;
+        const lcdIsOn = (value & 0x80) !== 0;
+
         if (this.cpu.steps < 10000) {
-            const lcdWasOn = (this.memory[0xFF40] & 0x80) !== 0;
-            const lcdIsOn = (value & 0x80) !== 0;
             console.log(`LCDC Write: step=${this.cpu.steps}, value=0x${value.toString(16)}, LCD was ${lcdWasOn ? 'ON' : 'OFF'}, now ${lcdIsOn ? 'ON' : 'OFF'}`);
+        }
+
+        if (lcdWasOn && !lcdIsOn) {
+            this.modeClock = 0;
+            this.line = 0;
+            this.windowLineCounter = 0;
+            this.mode = GPU_MODES.HBLANK;
+            this.memory[0xFF44] = 0;
+            this.memory[0xFF41] &= 0xFC;
         }
     }
 

@@ -2,6 +2,8 @@ class Joypad {
     constructor(cpu) {
         this.cpu = cpu;
         this.previousState = 0xFF; // All buttons up
+        this.actionBits = 0x0F;    // Cached active-low action button state
+        this.directionBits = 0x0F; // Cached active-low direction button state
 
         this.RegisterBindings();
     }
@@ -48,6 +50,22 @@ class Joypad {
         ]);
     }
 
+    PollInput() {
+        let action = 0x0F;
+        if (Input.GetAction("GB_A"))      action &= ~0x01;
+        if (Input.GetAction("GB_B"))      action &= ~0x02;
+        if (Input.GetAction("GB_SELECT")) action &= ~0x04;
+        if (Input.GetAction("GB_START"))  action &= ~0x08;
+        this.actionBits = action;
+
+        let dir = 0x0F;
+        if (Input.GetAction("GB_RIGHT")) dir &= ~0x01;
+        if (Input.GetAction("GB_LEFT"))  dir &= ~0x02;
+        if (Input.GetAction("GB_UP"))    dir &= ~0x04;
+        if (Input.GetAction("GB_DOWN"))  dir &= ~0x08;
+        this.directionBits = dir;
+    }
+
     Update() {
         // P1 register is at 0xFF00
         let p1 = this.cpu.memory[0xFF00];
@@ -57,18 +75,12 @@ class Joypad {
 
         // Bit 5: Action buttons (0=selected)
         if ((p1 & 0x20) === 0) {
-            if (Input.GetAction("GB_A"))      p1Input &= ~0x01;
-            if (Input.GetAction("GB_B"))      p1Input &= ~0x02;
-            if (Input.GetAction("GB_SELECT")) p1Input &= ~0x04;
-            if (Input.GetAction("GB_START"))  p1Input &= ~0x08;
+            p1Input &= this.actionBits;
         }
 
         // Bit 4: Direction buttons (0=selected)
         if ((p1 & 0x10) === 0) {
-            if (Input.GetAction("GB_RIGHT")) p1Input &= ~0x01;
-            if (Input.GetAction("GB_LEFT"))  p1Input &= ~0x02;
-            if (Input.GetAction("GB_UP"))    p1Input &= ~0x04;
-            if (Input.GetAction("GB_DOWN"))  p1Input &= ~0x08;
+            p1Input &= this.directionBits;
         }
 
         // If any button bit changed from 1 (unpressed) to 0 (pressed), request an interrupt

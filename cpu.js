@@ -919,9 +919,9 @@ class GameBoyCPU {
 
     // Helper for POP opcodes
     Pop() {
-        const lowByte = this.memory[this.registers.SP];
+        const lowByte = this.ReadMemory(this.registers.SP);
         this.registers.SP++; // Increment SP to point to the high byte
-        const highByte = this.memory[this.registers.SP];
+        const highByte = this.ReadMemory(this.registers.SP);
         this.registers.SP++; // Increment SP again
         return (highByte << 8) | lowByte;
     }
