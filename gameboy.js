@@ -42,13 +42,6 @@ class GameBoy {
             if (!this.cpu.haltEnabled) {
                 cycles = this.cpu.RunStep();
                 this.cpu.steps++;
-
-                // Process EI delay on instruction ticks
-                if (this.cpu.imeCounter > 0) {
-                    this.cpu.imeCounter--;
-                    if (this.cpu.imeCounter === 0)
-                        this.cpu.EnableInterrupts();
-                }
             }
             else {
                 cycles = 4; // If halted, just burn 4 cycles

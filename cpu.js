@@ -565,8 +565,9 @@ class GameBoyCPU {
             return;
         }
 
-        if (romData.length > 0x10000) {
-            console.warn("ROM is too large for standard Game Boy memory.");
+        // Wait until ROM is at least 256 bytes and at most 8MB (standard Game Boy cartridge limit)
+        if (romData.length > 0x800000) {
+            console.warn("ROM is too large for standard Game Boy cartridge.");
             return;
         }
         
@@ -605,6 +606,12 @@ class GameBoyCPU {
     }
 
     RunStep() {
+        // Promote scheduled HALT/STOP bug to active for this instruction fetch
+        if (this.haltBugScheduled) {
+            this.haltBug = true;
+            this.haltBugScheduled = false;
+        }
+
         const pcBefore = this.registers.PC;
         this.registers.lastPC = pcBefore;
         
@@ -627,9 +634,17 @@ class GameBoyCPU {
         if (this.haltBug) {
             this.haltBug = false; // Don't increment PC
         }
-        else if (!this.PCJumped && this.registers.PC === pcBefore) {
-            // Only increment PC if it wasn't a jump/call/ret
+        else if (!this.PCJumped) {
+            // Only increment PC if it wasn't a jump/call/ret/rst
             this.registers.PC += this.lastInstructionSize;
+        }
+
+        // Process EI delay on instruction ticks
+        if (this.imeCounter > 0) {
+            this.imeCounter--;
+            if (this.imeCounter === 0) {
+                this.EnableInterrupts();
+            }
         }
         
         return elapsedClockTicks;
@@ -2680,6 +2695,7 @@ class GameBoyCPU {
         const returnAddress = this.registers.PC + 1;
         this.Push((returnAddress >> 8) & 0xFF, returnAddress & 0xFF);
         this.registers.PC = 0x0000;
+        this.PCJumped = true;
         
         this.lastInstructionSize = 1;
         return 16;
@@ -2690,6 +2706,7 @@ class GameBoyCPU {
         this.lastInstructionSize = 1;
         if ((this.registers.F & 0x80) !== 0) {
             this.registers.PC = this.Pop();
+            this.PCJumped = true;
             return 20; // Cycles for return taken
         }
         return 8; // Cycles for return not taken
@@ -2984,8 +3001,9 @@ class GameBoyCPU {
         this.registers.PC = returnAddress;
         this.PCJumped = true;
 
-        // Enable interrupts (like EI, this is delayed by one instruction)
-        this.imeCounter = 2;
+        // Enable interrupts immediately (unlike EI, RETI has no 1-instruction delay)
+        this.EnableInterrupts();
+        this.imeCounter = 0;
     
         this.lastInstructionSize = 1;
         return 16;

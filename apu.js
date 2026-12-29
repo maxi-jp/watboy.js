@@ -252,6 +252,7 @@ class APU {
     }
 
     StopAll() {
+        if (!this.channel1) return;
         this.channel1.Stop();
         this.channel2.Stop();
         this.channel3.Stop();
