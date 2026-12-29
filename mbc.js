@@ -151,8 +151,7 @@ class MBC1 extends MBC {
         super(cpu, romData, { hasBattery: options.hasBattery ?? (romData[0x0147] === 0x03) });
 
         const headerRamSize = getRamSizeBytes(romData[0x0149]);
-        // Keep a 32KB floor for MBC1 ROMs that use external RAM without declaring full bank size
-        this.ram = new Uint8Array(Math.max(headerRamSize, 32 * 1024));
+        this.ram = new Uint8Array(headerRamSize);
         this.romBankLow = 1;  // 5-bit register (0x2000-0x3FFF)
         this.secondaryBank = 0; // 2-bit register (0x4000-0x5FFF)
         this.ramEnabled = false;

@@ -536,6 +536,11 @@ class GameBoyCPU {
             return this.memory[address - 0x2000];
         }
 
+        // Unused bits 5-7 of IF (0xFF0F) always read as 1 on DMG
+        if (address === 0xFF0F) {
+            return this.memory[0xFF0F] | 0xE0;
+        }
+
         return this.memory[address];
     }
 
@@ -621,6 +626,13 @@ class GameBoyCPU {
         
         const opcode = this.ReadMemory(pcBefore);
         const handler = this.opcodeHandlers[opcode];
+        const haltBugActive = this.haltBug;
+        if (haltBugActive) {
+            this.haltBug = false;
+            // On DMG, the HALT bug prevents PC from incrementing on the opcode fetch,
+            // so operand fetches at (PC + 1, PC + 2) read (pcBefore, pcBefore + 1).
+            this.registers.PC = (pcBefore - 1) & 0xFFFF;
+        }
 
         let elapsedClockTicks = 0;
         this.PCJumped = false;
@@ -635,12 +647,9 @@ class GameBoyCPU {
         }
 
         // PC increment logic (including HALT bug handling)
-        if (this.haltBug) {
-            this.haltBug = false; // Don't increment PC
-        }
-        else if (!this.PCJumped) {
-            // Only increment PC if it wasn't a jump/call/ret/rst
-            this.registers.PC += this.lastInstructionSize;
+        if (!this.PCJumped) {
+            // If HALT bug fired, PC started 1 byte behind so advance by (size - 1)
+            this.registers.PC = (pcBefore + this.lastInstructionSize - (haltBugActive ? 1 : 0)) & 0xFFFF;
         }
 
         // Process EI delay on instruction ticks
