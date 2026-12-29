@@ -15,8 +15,10 @@ var romInput = null;
 
 const gameboy = new GameBoy();
 
-// updateDebugData stub function. If debugData.js is loaded, it will overwrite this.
-function updateDebugData() { }
+// updateDebugData stub function (only if debugData.js was not loaded)
+if (typeof updateDebugData !== 'function') {
+    globalThis.updateDebugData = function () { };
+}
 
 var requestAnimationFrameID = -1;
 

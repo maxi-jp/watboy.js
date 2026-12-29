@@ -31,6 +31,6 @@ Test it on https://maxi-jp.github.io/watboy.js/
 
 -   [ ] Better audio support (AudioWorklet + ring buffer done; stereo panning, noise timing, and DC-offset/accuracy improvements remaining).
 -   [x] Gamepad input mapping (via [spark.js](https://github.com/maxi-jp/HTML5_Engine)'s input system).
--   [ ] Support for more advanced Memory Bank Controllers (MBC3, MBC5).
--   [ ] Save data (SRAM) persistence.
+-   [x] Support for more advanced Memory Bank Controllers (MBC3, MBC5).
+-   [x] Save data (SRAM) persistence.
 -   [ ] Save states (snapshots) and rewind functionality.

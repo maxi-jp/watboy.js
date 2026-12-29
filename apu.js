@@ -263,17 +263,31 @@ class APU {
 
     // Generate a single audio sample at the current moment
     GenerateSample() {
-        // Get sample from each channel
-        const ch1_sample = this.channel1.GetSample();
-        const ch2_sample = this.channel2.GetSample();
-        const ch3_sample = this.channel3.GetSample();
-        const ch4_sample = this.channel4.GetSample();
+        // Get bipolar (-1..1) sample from each channel
+        const ch1 = this.channel1.GetSample();
+        const ch2 = this.channel2.GetSample();
+        const ch3 = this.channel3.GetSample();
+        const ch4 = this.channel4.GetSample();
 
-        // Apply master volume (for now, just use right volume for mono output)
-        const masterVolume = this.rightVolume / 7.0;
-        
-        // Mix samples and apply master volume
-        const mixedSample = (ch1_sample + ch2_sample + ch3_sample + ch4_sample) * masterVolume / 4.0;
+        // Respect NR51 panning bits (bits 4-7 = left, bits 0-3 = right)
+        const pan = this.soundPanning;
+        let left = 0;
+        let right = 0;
+
+        if (pan & 0x10) left  += ch1;
+        if (pan & 0x20) left  += ch2;
+        if (pan & 0x40) left  += ch3;
+        if (pan & 0x80) left  += ch4;
+
+        if (pan & 0x01) right += ch1;
+        if (pan & 0x02) right += ch2;
+        if (pan & 0x04) right += ch3;
+        if (pan & 0x08) right += ch4;
+
+        // Apply NR50 master volume (0..7 -> 1..8 / 8) and downmix to mono
+        const leftVol = (this.leftVolume + 1) / 8.0;
+        const rightVol = (this.rightVolume + 1) / 8.0;
+        const mixedSample = ((left * leftVol) + (right * rightVol)) / 8.0;
 
         return Math.max(-1.0, Math.min(1.0, mixedSample)); // Clamp to prevent distortion
     }
@@ -486,19 +500,17 @@ class Channel1 {
 
         const pattern = this.dutyPatterns[this.dutyCycle];
         const phaseIndex = Math.floor(this.phase) % 8;
-        const waveOutput = pattern[phaseIndex];
+        const waveOutput = pattern[phaseIndex] ? 1 : -1;
 
-        // Add slight smoothing to reduce harshness
         const volume = this.currentVolume / 15.0;
-        return waveOutput * volume * 0.8; // Slightly reduce amplitude to prevent harsh square waves
+        return waveOutput * volume;
     }
 
     UpdateTiming(cycles) {
-        if (!this.enabled || this.frequency === 0 || this.frequency >= 2048) return;
+        if (!this.enabled || this.frequency >= 2048) return;
 
-        // Game Boy frequency formula: freq = 131072 / (2048 - frequency)
-        const gbFreq = 131072 / (2048 - this.frequency);
-        const cyclesPerStep = 4194304 / (gbFreq * 8); // 8 steps per cycle
+        // Pulse timer period: 4 * (2048 - frequency) T-cycles per duty step
+        const cyclesPerStep = 4 * (2048 - this.frequency);
 
         this.timingCounter += cycles;
         while (this.timingCounter >= cyclesPerStep) {
@@ -658,19 +670,17 @@ class Channel2 {
 
         const pattern = this.dutyPatterns[this.dutyCycle];
         const phaseIndex = Math.floor(this.phase) % 8;
-        const waveOutput = pattern[phaseIndex];
+        const waveOutput = pattern[phaseIndex] ? 1 : -1;
 
-        // Add slight smoothing to reduce harshness
         const volume = this.currentVolume / 15.0;
-        return waveOutput * volume * 0.8; // Slightly reduce amplitude to prevent harsh square waves
+        return waveOutput * volume;
     }
 
     UpdateTiming(cycles) {
-        if (!this.enabled || this.frequency === 0 || this.frequency >= 2048) return;
+        if (!this.enabled || this.frequency >= 2048) return;
 
-        // Game Boy frequency formula: freq = 131072 / (2048 - frequency)
-        const gbFreq = 131072 / (2048 - this.frequency);
-        const cyclesPerStep = 4194304 / (gbFreq * 8); // 8 steps per cycle
+        // Pulse timer period: 4 * (2048 - frequency) T-cycles per duty step
+        const cyclesPerStep = 4 * (2048 - this.frequency);
 
         this.timingCounter += cycles;
         while (this.timingCounter >= cyclesPerStep) {
@@ -801,11 +811,10 @@ class Channel3 {
     }
 
     UpdateTiming(cycles) {
-        if (!this.enabled || this.frequency === 0 || this.frequency >= 2048) return;
+        if (!this.enabled || this.frequency >= 2048) return;
 
-        // Game Boy frequency formula: freq = 131072 / (2048 - frequency)
-        const gbFreq = 131072 / (2048 - this.frequency);
-        const cyclesPerStep = 4194304 / (gbFreq * 32); // 32 samples per cycle
+        // Wave timer period: 2 * (2048 - frequency) T-cycles per sample (65536 / (2048 - freq) Hz)
+        const cyclesPerStep = 2 * (2048 - this.frequency);
 
         this.timingCounter += cycles;
         while (this.timingCounter >= cyclesPerStep) {
@@ -899,7 +908,7 @@ class Channel4 {
         this.widthMode = 0; // 0 = 15-bit, 1 = 7-bit
         this.divisorCode = 0;
         this.sampleCounter = 0;
-        this.samplePeriod = 1;
+        this.samplePeriod = 8; // Default T-cycle period (divisor 8 << shift 0)
     }
 
     Trigger() {
@@ -931,31 +940,20 @@ class Channel4 {
         return output * (this.currentVolume / 15.0);
     }
 
-    AdvanceNoise() {
-        // More consistent timing for noise generation
-        if (this.samplePeriod <= 0) return;
-        
-        this.sampleCounter -= 1;
-        if (this.sampleCounter <= 0) {
-            this.sampleCounter = this.samplePeriod;
-            
-            // Advance LFSR
-            const bit0 = this.lfsr & 1;
-            const bit1 = (this.lfsr >> 1) & 1;
-            const result = bit0 ^ bit1;
-            
-            this.lfsr >>= 1;
-            
-            if (this.widthMode === 0) {
-                // 15-bit mode
-                this.lfsr |= result << 14;
-            }
-            else {
-                // 7-bit mode
-                this.lfsr &= 0x7F;
-                this.lfsr |= result << 6;
-            }
+    _stepLFSR() {
+        const bit0 = this.lfsr & 1;
+        const bit1 = (this.lfsr >> 1) & 1;
+        const result = bit0 ^ bit1;
+
+        this.lfsr = (this.lfsr >> 1) | (result << 14);
+        if (this.widthMode === 1) {
+            // 7-bit mode mirrors feedback into bit 6
+            this.lfsr = (this.lfsr & ~(1 << 6)) | (result << 6);
         }
+    }
+
+    AdvanceNoise() {
+        this._stepLFSR();
     }
 
     Stop() {
@@ -965,11 +963,12 @@ class Channel4 {
     }
 
     UpdateTiming(cycles) {
-        // For Channel 4, we advance noise during each CPU cycle update
-        for (let i = 0; i < cycles; i++) {
-            if (this.enabled) {
-                this.AdvanceNoise();
-            }
+        if (!this.enabled || this.samplePeriod <= 0) return;
+
+        this.sampleCounter += cycles;
+        while (this.sampleCounter >= this.samplePeriod) {
+            this.sampleCounter -= this.samplePeriod;
+            this._stepLFSR();
         }
     }
 
@@ -1014,14 +1013,11 @@ class Channel4 {
                 this.clockShift = value >> 4;
                 this.widthMode = (value >> 3) & 1;
                 this.divisorCode = value & 0x07;
-                
-                // Calculate sample period for noise generation
+
+                // Noise timer period in CPU T-cycles: divisor << clockShift
                 const divisors = [8, 16, 32, 48, 64, 80, 96, 112];
                 const divisor = divisors[this.divisorCode];
-                const gbNoiseFreq = 4194304 / (divisor << this.clockShift);
-                
-                // Convert to audio sample rate timing - make it more stable
-                this.samplePeriod = Math.max(1, Math.round(this.cpu.apu.sampleRate / gbNoiseFreq));
+                this.samplePeriod = divisor << this.clockShift;
                 break;
             case 0xFF23: // NR44: Counter/consecutive; initial
                 this.lengthEnabled = (value & 0x40) !== 0;

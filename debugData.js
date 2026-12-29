@@ -16,12 +16,14 @@ const debugData = {
     flags: {
         ie: null
     },
-    lastInstruction: null
+    lastInstruction: null,
+    saveStatus: null
 }
 
 function InitDebugData() {
     // get html debug element references
     debugData.serial = document.querySelector('#serial > span');
+    debugData.saveStatus = document.getElementById('save_status');
     for (const prop in debugData.registers) {
         debugData.registers[prop] = document.getElementById(`reg_${prop}`);
     }
@@ -62,6 +64,21 @@ function updateDebugData() {
     else
         debugData.lastInstruction.classList.remove('red');
     debugData.lastInstruction.innerText = newOpcode;
+
+    if (debugData.saveStatus) {
+        const mbc = gameboy.cpu.MBC;
+        let saveText = 'no ROM loaded';
+        if (mbc) {
+            if (!mbc.hasBattery) {
+                saveText = 'none (no battery)';
+            } else if (typeof localStorage !== 'undefined' && mbc.saveKey && localStorage.getItem(mbc.saveKey) !== null) {
+                saveText = `found (${mbc.saveKey})`;
+            } else {
+                saveText = `not saved yet (${mbc.saveKey})`;
+            }
+        }
+        debugData.saveStatus.innerText = saveText;
+    }
 }
 
 window.addEventListener('load', InitDebugData);

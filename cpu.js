@@ -576,10 +576,16 @@ class GameBoyCPU {
         const mbcType = romData[0x0147];
         console.log("Cartridge ROM type: 0x" + mbcType.toString(16));
 
-        if (mbcType >= 1 && mbcType <= 3) {
+        if (mbcType >= 0x01 && mbcType <= 0x03) {
             this.MBC = new MBC1(this, romData);
         }
-        else if (mbcType === 0) {
+        else if (mbcType === 0x0F || mbcType === 0x10 || (mbcType >= 0x11 && mbcType <= 0x13)) {
+            this.MBC = new MBC3(this, romData);
+        }
+        else if (mbcType >= 0x19 && mbcType <= 0x1E) {
+            this.MBC = new MBC5(this, romData);
+        }
+        else if (mbcType === 0x00) {
             if (romData.length > 0x8000) {
                 console.warn("Large ROM_ONLY cart detected. Treating as SimpleBanker.");
                 this.MBC = new MBC1(this, romData);
@@ -589,8 +595,6 @@ class GameBoyCPU {
             }
         }
         else {
-            // ROM_ONLY, load second 16KB bank if it exists
-            // Load the first 32KB directly into memory.
             console.warn("Unsupported MBC type: 0x" + mbcType.toString(16));
             this.MBC = new ROM_ONLY(this, romData);
         }
