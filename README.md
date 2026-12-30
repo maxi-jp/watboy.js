@@ -7,10 +7,11 @@ Test it on https://maxi-jp.github.io/watboy.js/
 
 *   **CPU:** Sharp LR35902 (DMG-CPU) core.
     *   Passes Blargg's `cpu_instrs.gb` (all 11 sub-tests), `instr_timing.gb`, and `halt_bug.gb`.
-    *   Handles V-Blank, LCD STAT, Timer, and Joypad interrupts, plus accurate `EI`/`RETI` delays and multi-byte `HALT` bug behavior.
+    *   Handles V-Blank, LCD STAT, Timer, and Joypad interrupts (including 20-cycle interrupt dispatch timing, frame cycle carry-over, and accurate `HALT`/`IE` wakeup).
+    *   Accurate `EI`/`RETI` delays, multi-byte `HALT` bug behavior, and OAM DMA countdown/bus blocking.
 *   **PPU (GPU):** Emulates the Picture Processing Unit.
-    *   Renders background, window, and sprites with proper LCD-off halt/reset behavior.
-    *   Double-buffered `displayBuffer` presented at V-Blank for tear-free rendering.
+    *   Renders background, window (hidden when `LCDC.0 = 0`), and sprites with proper LCD-off halt/reset behavior.
+    *   Double-buffered `displayBuffer` presented at V-Blank for tear-free rendering, with cached 8-pixel tile fetches.
     *   Switchable color palettes (Pocket, DMG-01, Hollow, Muddysand, WhishGB) and 1x–4x pixelated scaling.
 *   **APU (Audio):**
     *   All 4 DMG channels (2 square, programmable wave, LFSR noise).

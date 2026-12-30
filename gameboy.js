@@ -8,6 +8,7 @@ class GameBoy {
         this.joypad = null;
         this.apu = null;
         this.romLoaded = null;
+        this.cycleDebt = 0;
 
         // Rewind ring buffer (captures 1 snapshot every 3 frames, ~9s at 60 FPS)
         this.rewindEnabled = true;
@@ -36,6 +37,7 @@ class GameBoy {
         this.apu.Initialize(); // Initialize audio context on ROM load
         this.cpu.LoadROM(romData);
         this.cpu.Start(); // Start the emulation
+        this.cycleDebt = 0;
         this.ClearRewindBuffer();
 
         // this.cpu.PrintRegisters();
@@ -51,7 +53,7 @@ class GameBoy {
         }
 
         const cyclesPerFrame = 70224; // Number of CPU cycles per frame
-        let totalCycles = 0;
+        let totalCycles = this.cycleDebt;
 
         // Poll host keyboard/gamepad state once per frame instead of per instruction
         this.joypad.PollInput();
@@ -77,11 +79,20 @@ class GameBoy {
 
             // Check for interrupts AFTER hardware updates (matches reference implementations)
             const interruptCycles = this.cpu.HandleInterrupts();
-            if (interruptCycles > 0)
-                totalCycles += interruptCycles; // Add interrupt service cycles to total
+            if (interruptCycles > 0) {
+                this.cpu.UpdateDMA(interruptCycles);
+                this.timer.Update(interruptCycles);
+                this.gpu.Update(interruptCycles);
+                this.apu.Update(interruptCycles);
+                this.joypad.Update();
+                totalCycles += interruptCycles;
+            }
 
             totalCycles += cycles;
         }
+
+        // Carry overshoot into the next frame to keep frame pacing locked
+        this.cycleDebt = totalCycles - cyclesPerFrame;
     }
 
     RunCPUStep() {

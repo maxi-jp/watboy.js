@@ -244,15 +244,21 @@ class APU {
         this.workletBatchIndex = 0;
     }
 
+    ClearBuffer() {
+        this.sampleBuffer.clear();
+        this.workletBatchIndex = 0;
+        if (this.workletNode) {
+            this.workletNode.port.postMessage({ type: 'clear' });
+        }
+    }
+
     SetEnabled(enabled) {
         this.enabled = enabled;
         
         if (!enabled) {
             // Disable audio and clear queued buffers
-            this.sampleBuffer.clear();
-            this.workletBatchIndex = 0;
+            this.ClearBuffer();
             if (this.workletNode) {
-                this.workletNode.port.postMessage({ type: 'clear' });
                 this.workletNode.disconnect();
             }
             if (this.scriptNode && this.audioContext) {

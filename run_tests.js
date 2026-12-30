@@ -163,7 +163,25 @@ function runMooneyeRom(romPath, maxFrames = 600) {
             gb.timer.Update(cycles);
             gb.gpu.Update(cycles);
             gb.joypad.Update();
-            totalCycles += cycles + gb.cpu.HandleInterrupts();
+            const ic = gb.cpu.HandleInterrupts();
+            if (ic > 0) {
+                gb.cpu.UpdateDMA(ic);
+                gb.timer.Update(ic);
+                gb.gpu.Update(ic);
+                gb.joypad.Update();
+            }
+            totalCycles += cycles + ic;
+        }
+
+        // Mooneye ROMs print "Test failed" / "Passed" to VRAM when done
+        if (f % 15 === 0) {
+            const screen = readTilemapText(gb.cpu.memory);
+            if (/Test failed/i.test(screen)) {
+                return { status: 'FAIL', ms: performance.now() - start, detail: screen };
+            }
+            if (/Test passed/i.test(screen)) {
+                return { status: 'PASS', ms: performance.now() - start, detail: screen };
+            }
         }
     }
 

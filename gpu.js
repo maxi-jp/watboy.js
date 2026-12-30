@@ -170,9 +170,10 @@ class GameBoyGPU {
     DrawScanline() {
         const lcdc = this.lcdc;
 
-        // Is background display enabled? (LCDC Bit 0)
+        // On DMG, LCDC bit 0 disables both background and window display
         if ((lcdc & 0x01) !== 0) {
             this.DrawBackground();
+            this.DrawWindow();
         }
         else {
             // If not, the scanline is blank (white).
@@ -182,9 +183,6 @@ class GameBoyGPU {
                 this.bgPriorityBuffer[pixelIndex] = 0; // No BG priority
             }
         }
-
-        // Draw the window layer over the background
-        this.DrawWindow();
 
         // Are sprites enabled? (LCDC Bit 1)
         if ((lcdc & 0x02) !== 0) {

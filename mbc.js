@@ -155,6 +155,13 @@ class MBC {
         this._ramDirty = false;
     }
 
+    FlushPendingSave() {
+        if (this._ramDirty) {
+            this._cancelPendingSave();
+            this.SaveSRAM();
+        }
+    }
+
     ImportSRAM(data) {
         if (!this.ram || this.ram.length === 0 || !data) {
             return false;
@@ -197,8 +204,25 @@ class MBC1 extends MBC {
         this.secondaryBank = 0; // 2-bit register (0x4000-0x5FFF)
         this.ramEnabled = false;
         this.mode = 0; // 0 = simple ROM banking, 1 = advanced ROM/RAM banking
+        this._totalBanks = Math.max(1, Math.floor(this.rom.length / 0x4000));
+        this._shift = this.isMulticart ? 4 : 5;
+        this._lowMask = this.isMulticart ? 0x0F : 0x1F;
+        this._romBank0Offset = 0;
+        this._romBank1Offset = 0;
+        this._ramBankOffset = 0;
+        this._updateOffsets();
 
         this.LoadSRAM();
+    }
+
+    _updateOffsets() {
+        const bank0 = this.mode === 1 ? ((this.secondaryBank << this._shift) % this._totalBanks) : 0;
+        const bank1 = ((this.secondaryBank << this._shift) | (this.romBankLow & this._lowMask)) % this._totalBanks;
+        this._romBank0Offset = bank0 * 0x4000;
+        this._romBank1Offset = bank1 * 0x4000;
+        this._ramBankOffset = this.ram.length > 0
+            ? (((this.mode === 1 ? this.secondaryBank : 0) * 0x2000) % this.ram.length)
+            : 0;
     }
 
     // Backwards-compatible getters for debugging
@@ -220,51 +244,36 @@ class MBC1 extends MBC {
         else if (address < 0x4000) { // ROM Bank Number (lower 5 bits)
             const bank = value & 0x1F;
             this.romBankLow = bank === 0 ? 1 : bank;
+            this._updateOffsets();
         }
         else if (address < 0x6000) { // RAM Bank or ROM Bank upper 2 bits
             this.secondaryBank = value & 0x03;
+            this._updateOffsets();
         }
         else if (address < 0x8000) { // Banking Mode Select
             this.mode = value & 1;
+            this._updateOffsets();
         }
     }
 
     ReadRom(address) {
-        const totalBanks = Math.max(1, Math.floor(this.rom.length / 0x4000));
-        const shift = this.isMulticart ? 4 : 5;
-        const lowMask = this.isMulticart ? 0x0F : 0x1F;
-        let bank = 0;
-        let romAddress;
-
-        if (address < 0x4000) {
-            bank = this.mode === 1 ? ((this.secondaryBank << shift) % totalBanks) : 0;
-            romAddress = (bank * 0x4000) + address;
-        }
-        else {
-            bank = ((this.secondaryBank << shift) | (this.romBankLow & lowMask)) % totalBanks;
-            romAddress = (bank * 0x4000) + (address - 0x4000);
-        }
-
-        return this.rom[romAddress % this.rom.length];
+        return address < 0x4000
+            ? this.rom[this._romBank0Offset + address]
+            : this.rom[this._romBank1Offset + (address - 0x4000)];
     }
 
     ReadRam(address) {
         if (!this.ramEnabled || this.ram.length === 0) {
             return 0xFF;
         }
-
-        const ramAddress = ((this.ramBank * 0x2000) + (address - 0xA000)) % this.ram.length;
-
-        return this.ram[ramAddress];
+        return this.ram[this._ramBankOffset + (address - 0xA000)];
     }
 
     WriteRam(address, value) {
         if (!this.ramEnabled || this.ram.length === 0) {
             return;
         }
-
-        const ramAddress = ((this.ramBank * 0x2000) + (address - 0xA000)) % this.ram.length;
-        this.ram[ramAddress] = value;
+        this.ram[this._ramBankOffset + (address - 0xA000)] = value;
         this._scheduleSave();
     }
 
@@ -293,6 +302,7 @@ class MBC1 extends MBC {
         this.secondaryBank = state.secondaryBank ?? 0;
         this.ramEnabled = Boolean(state.ramEnabled);
         this.mode = state.mode ?? 0;
+        this._updateOffsets();
     }
 }
 
@@ -305,6 +315,8 @@ class MBC2 extends MBC {
         this.ram = new Uint8Array(512);
         this.romBank = 1;
         this.ramEnabled = false;
+        this._totalBanks = Math.max(1, Math.floor(this.rom.length / 0x4000));
+        this._romBank1Offset = (1 % this._totalBanks) * 0x4000;
 
         this.LoadSRAM();
     }
@@ -318,20 +330,15 @@ class MBC2 extends MBC {
             else {
                 const bank = value & 0x0F;
                 this.romBank = bank === 0 ? 1 : bank;
+                this._romBank1Offset = (this.romBank % this._totalBanks) * 0x4000;
             }
         }
     }
 
     ReadRom(address) {
-        if (address < 0x4000) {
-            return this.rom[address];
-        }
-
-        const totalBanks = Math.max(1, Math.floor(this.rom.length / 0x4000));
-        const bank = this.romBank % totalBanks;
-        const romAddress = (bank * 0x4000) + (address - 0x4000);
-
-        return this.rom[romAddress % this.rom.length];
+        return address < 0x4000
+            ? this.rom[address]
+            : this.rom[this._romBank1Offset + (address - 0x4000)];
     }
 
     ReadRam(address) {
@@ -371,6 +378,7 @@ class MBC2 extends MBC {
         }
         this.romBank = state.romBank ?? 1;
         this.ramEnabled = Boolean(state.ramEnabled);
+        this._romBank1Offset = (this.romBank % this._totalBanks) * 0x4000;
     }
 }
 
@@ -385,6 +393,9 @@ class MBC3 extends MBC {
         this.romBank = 1;
         this.ramOrRtcSelect = 0; // 0x00-0x03 = RAM bank, 0x08-0x0C = RTC register
         this.ramRtcEnabled = false;
+        this._totalBanks = Math.max(1, Math.floor(this.rom.length / 0x4000));
+        this._romBank1Offset = (1 % this._totalBanks) * 0x4000;
+        this._ramBankOffset = 0;
 
         // Real-Time Clock (RTC) state
         this.rtc = {
@@ -471,8 +482,12 @@ class MBC3 extends MBC {
         } else if (address < 0x4000) { // ROM Bank Number (7 bits, 0 maps to 1)
             const bank = value & 0x7F;
             this.romBank = bank === 0 ? 1 : bank;
+            this._romBank1Offset = (this.romBank % this._totalBanks) * 0x4000;
         } else if (address < 0x6000) { // RAM Bank (0x00-0x03) or RTC Register Select (0x08-0x0C)
             this.ramOrRtcSelect = value;
+            if (value <= 0x03 && this.ram.length > 0) {
+                this._ramBankOffset = (value * 0x2000) % this.ram.length;
+            }
         } else if (address < 0x8000) { // Latch Clock Data (0x00 then 0x01)
             if (this.latchState === 0x00 && value === 0x01) {
                 this._updateRtc();
@@ -483,13 +498,9 @@ class MBC3 extends MBC {
     }
 
     ReadRom(address) {
-        if (address < 0x4000) {
-            return this.rom[address];
-        }
-        const totalBanks = Math.max(1, Math.floor(this.rom.length / 0x4000));
-        const bank = this.romBank % totalBanks;
-        const romAddress = (bank * 0x4000) + (address - 0x4000);
-        return this.rom[romAddress % this.rom.length];
+        return address < 0x4000
+            ? this.rom[address]
+            : this.rom[this._romBank1Offset + (address - 0x4000)];
     }
 
     ReadRam(address) {
@@ -498,8 +509,7 @@ class MBC3 extends MBC {
         }
         if (this.ramOrRtcSelect <= 0x03) {
             if (this.ram.length === 0) return 0xFF;
-            const ramAddress = ((this.ramOrRtcSelect * 0x2000) + (address - 0xA000)) % this.ram.length;
-            return this.ram[ramAddress];
+            return this.ram[this._ramBankOffset + (address - 0xA000)];
         }
         switch (this.ramOrRtcSelect) {
             case 0x08: return this.latchedRtc.seconds;
@@ -562,6 +572,10 @@ class MBC3 extends MBC {
         this.romBank = state.romBank ?? 1;
         this.ramOrRtcSelect = state.ramOrRtcSelect ?? 0;
         this.ramRtcEnabled = Boolean(state.ramRtcEnabled);
+        this._romBank1Offset = (this.romBank % this._totalBanks) * 0x4000;
+        this._ramBankOffset = (this.ramOrRtcSelect <= 0x03 && this.ram.length > 0)
+            ? ((this.ramOrRtcSelect * 0x2000) % this.ram.length)
+            : 0;
         if (state.rtc) this.rtc = { ...this.rtc, ...state.rtc };
         if (state.latchedRtc) this.latchedRtc = { ...this.latchedRtc, ...state.latchedRtc };
         this.latchState = state.latchState ?? 0xFF;
@@ -580,6 +594,9 @@ class MBC5 extends MBC {
         this.romBank = 1; // 9-bit ROM bank (0..511); bank 0 IS allowed on MBC5
         this.ramBank = 0; // 4-bit RAM bank (0..15)
         this.ramEnabled = false;
+        this._totalBanks = Math.max(1, Math.floor(this.rom.length / 0x4000));
+        this._romBank1Offset = (1 % this._totalBanks) * 0x4000;
+        this._ramBankOffset = 0;
 
         this.LoadSRAM();
     }
@@ -589,37 +606,36 @@ class MBC5 extends MBC {
             this.ramEnabled = (value & 0x0F) === 0x0A;
         } else if (address < 0x3000) { // Lower 8 bits of ROM bank number
             this.romBank = (this.romBank & 0x100) | value;
+            this._romBank1Offset = (this.romBank % this._totalBanks) * 0x4000;
         } else if (address < 0x4000) { // 9th bit (MSB) of ROM bank number
             this.romBank = (this.romBank & 0x0FF) | ((value & 0x01) << 8);
+            this._romBank1Offset = (this.romBank % this._totalBanks) * 0x4000;
         } else if (address < 0x6000) { // RAM Bank Number (4 bits)
             this.ramBank = value & 0x0F;
+            if (this.ram.length > 0) {
+                this._ramBankOffset = (this.ramBank * 0x2000) % this.ram.length;
+            }
         }
     }
 
     ReadRom(address) {
-        if (address < 0x4000) {
-            return this.rom[address];
-        }
-        const totalBanks = Math.max(1, Math.floor(this.rom.length / 0x4000));
-        const bank = this.romBank % totalBanks;
-        const romAddress = (bank * 0x4000) + (address - 0x4000);
-        return this.rom[romAddress % this.rom.length];
+        return address < 0x4000
+            ? this.rom[address]
+            : this.rom[this._romBank1Offset + (address - 0x4000)];
     }
 
     ReadRam(address) {
         if (!this.ramEnabled || this.ram.length === 0) {
             return 0xFF;
         }
-        const ramAddress = ((this.ramBank * 0x2000) + (address - 0xA000)) % this.ram.length;
-        return this.ram[ramAddress];
+        return this.ram[this._ramBankOffset + (address - 0xA000)];
     }
 
     WriteRam(address, value) {
         if (!this.ramEnabled || this.ram.length === 0) {
             return;
         }
-        const ramAddress = ((this.ramBank * 0x2000) + (address - 0xA000)) % this.ram.length;
-        this.ram[ramAddress] = value;
+        this.ram[this._ramBankOffset + (address - 0xA000)] = value;
         this._scheduleSave();
     }
 
@@ -642,6 +658,8 @@ class MBC5 extends MBC {
         this.romBank = state.romBank ?? 1;
         this.ramBank = state.ramBank ?? 0;
         this.ramEnabled = Boolean(state.ramEnabled);
+        this._romBank1Offset = (this.romBank % this._totalBanks) * 0x4000;
+        this._ramBankOffset = this.ram.length > 0 ? ((this.ramBank * 0x2000) % this.ram.length) : 0;
     }
 }
 

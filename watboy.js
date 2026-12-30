@@ -248,8 +248,14 @@ function Loop(currentTime) {
     if (Input.GetActionDown('QUICK_LOAD') && window.quickLoadState)
         window.quickLoadState();
 
+    const wasFastForwarding = isFastForwarding;
     isRewinding = Input.GetAction('REWIND');
     isFastForwarding = !isRewinding && Input.GetAction('FAST_FORWARD');
+
+    // Prevent the ~340ms worklet ring buffer backlog from lingering after fast-forward
+    if (wasFastForwarding && !isFastForwarding && gameboy.apu) {
+        gameboy.apu.ClearBuffer();
+    }
 
     while (acumDelta >= GB_FRAME_TIME) {
         if (isRewinding) {
@@ -260,6 +266,9 @@ function Loop(currentTime) {
         else if (isFastForwarding && continousRun) {
             for (let i = 0; i < FAST_FORWARD_MULTIPLIER; i++) {
                 gameboy.RunFrame();
+            }
+            if (gameboy.apu) {
+                gameboy.apu.ClearBuffer();
             }
             updateDebugData();
         }
@@ -383,3 +392,16 @@ const headerChecksumAdress = 0x14D;
 const globalChecksumAdress = [0x14E, 0x14F];
 
 window.addEventListener('load', Init);
+
+// Flush any debounced battery SRAM save before the tab closes or hides
+const flushPendingBatterySave = () => {
+    if (gameboy && gameboy.cpu && gameboy.cpu.MBC && gameboy.cpu.MBC.FlushPendingSave) {
+        gameboy.cpu.MBC.FlushPendingSave();
+    }
+};
+window.addEventListener('pagehide', flushPendingBatterySave);
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+        flushPendingBatterySave();
+    }
+});

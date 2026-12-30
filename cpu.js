@@ -752,7 +752,7 @@ class GameBoyCPU {
 
     RequestInterrupt(type) {
         this.IF |= type;
-        this.haltEnabled = false;
+        // HALT wakeup is handled in HandleInterrupts() only when (IF & IE & 0x1F) !== 0
     }
 
     EnableInterrupts() {
