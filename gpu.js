@@ -199,52 +199,45 @@ class GameBoyGPU {
         const bgp = this.bgp;
 
         // Is the window enabled and is it on the current scanline?
-        if (!((lcdc & 0x20) && this.line >= wy)) {
+        if (!((lcdc & 0x20) && this.line >= wy) || wx >= this.screenWidth) {
             return;
         }
 
-        // Which tile map to use? (LCDC Bit 6)
+        const startX = wx < 0 ? 0 : wx;
         const tileMapBase = (lcdc & 0x40) ? 0x9C00 : 0x9800;
-
-        // Which tile data to use? (LCDC Bit 4)
-        const tileDataBase = (lcdc & 0x10) ? 0x8000 : 0x8800;
-        const signedTileIndices = (tileDataBase === 0x8800);
-
-        // Y coordinate within the window's tile grid
+        const signedTileIndices = (lcdc & 0x10) === 0;
         const yOnMap = this.windowLineCounter;
-        const tileRow = yOnMap % 8;
+        const mapRowOffset = tileMapBase + ((yOnMap >> 3) << 5);
+        const tileRowByteOffset = (yOnMap & 7) << 1;
+        const lineOffset = this.line * this.screenWidth;
+        const mem = this.memory;
+        const frameBuf = this.frameBuffer;
+        const prioBuf = this.bgPriorityBuffer;
 
-        for (let x = 0; x < this.screenWidth; x++) {
-            // Only draw pixels that are part of the window on this line
-            if (x < wx) {
-                continue;
-            }
+        let byte1 = 0;
+        let byte2 = 0;
 
-            // X coordinate within the window's tile grid
+        for (let x = startX; x < this.screenWidth; x++) {
             const xOnMap = x - wx;
+            const pixelInTile = xOnMap & 7;
 
-            const tileIdAddress = tileMapBase + (Math.floor(yOnMap / 8) * 32) + Math.floor(xOnMap / 8);
-            let tileId = this.memory[tileIdAddress];
-
-            let tileDataAddress;
-            if (signedTileIndices) {
-                tileDataAddress = 0x9000 + (this.cpu.SignedValue(tileId) * 16);
+            if (x === startX || pixelInTile === 0) {
+                const tileId = mem[mapRowOffset + (xOnMap >> 3)];
+                const tileDataAddress = signedTileIndices
+                    ? 0x9000 + (((tileId << 24) >> 24) << 4)
+                    : 0x8000 + (tileId << 4);
+                const tileRowAddress = tileDataAddress + tileRowByteOffset;
+                byte1 = mem[tileRowAddress];
+                byte2 = mem[tileRowAddress + 1];
             }
-            else {
-                tileDataAddress = tileDataBase + (tileId * 16);
-            }
 
-            const tileRowAddress = tileDataAddress + (tileRow * 2);
-            const byte1 = this.memory[tileRowAddress];
-            const byte2 = this.memory[tileRowAddress + 1];
-
-            const bitPosition = 7 - (xOnMap % 8);
+            const bitPosition = 7 - pixelInTile;
             const colorNumber = (((byte2 >> bitPosition) & 1) << 1) | ((byte1 >> bitPosition) & 1);
-            const shade = (bgp >> (colorNumber * 2)) & 0x03;
+            const shade = (bgp >> (colorNumber << 1)) & 0x03;
 
-            const pixelIndex = this.line * this.screenWidth + x;
-            this.frameBuffer[pixelIndex] = shade;
-            this.bgPriorityBuffer[pixelIndex] = (colorNumber !== 0);
+            const pixelIndex = lineOffset + x;
+            frameBuf[pixelIndex] = shade;
+            prioBuf[pixelIndex] = colorNumber !== 0 ? 1 : 0;
         }
     }
 
@@ -254,49 +247,40 @@ class GameBoyGPU {
         const scx = this.scx;
         const bgp = this.bgp;
 
-        // Which tile map to use? (LCDC Bit 3)
         const tileMapBase = (lcdc & 0x08) ? 0x9C00 : 0x9800;
-
-        // Which tile data to use? (LCDC Bit 4)
-        const tileDataBase = (lcdc & 0x10) ? 0x8000 : 0x8800;
-        const signedTileIndices = (tileDataBase === 0x8800);
-
-        // The Y coordinate in the 256x256 background map we're currently drawing.
+        const signedTileIndices = (lcdc & 0x10) === 0;
         const yOnMap = (this.line + scy) & 0xFF;
+        const mapRowOffset = tileMapBase + ((yOnMap >> 3) << 5);
+        const tileRowByteOffset = (yOnMap & 7) << 1;
+        const lineOffset = this.line * this.screenWidth;
+        const mem = this.memory;
+        const frameBuf = this.frameBuffer;
+        const prioBuf = this.bgPriorityBuffer;
 
-        // Which row of pixels in a tile are we? (0-7)
-        const tileRow = yOnMap % 8;
+        let byte1 = 0;
+        let byte2 = 0;
 
         for (let x = 0; x < this.screenWidth; x++) {
-            // The X coordinate in the 256x256 background map.
             const xOnMap = (x + scx) & 0xFF;
+            const pixelInTile = xOnMap & 7;
 
-            // Get the address of the tile ID in the tile map.
-            const tileIdAddress = tileMapBase + (Math.floor(yOnMap / 8) * 32) + Math.floor(xOnMap / 8);
-
-            // Get the tile ID from that address.
-            let tileId = this.memory[tileIdAddress];
-
-            // Calculate the address of the tile's data in VRAM.
-            let tileDataAddress;
-            if (signedTileIndices) {
-                tileDataAddress = 0x9000 + (this.cpu.SignedValue(tileId) * 16);
-            }
-            else {
-                tileDataAddress = tileDataBase + (tileId * 16);
+            if (x === 0 || pixelInTile === 0) {
+                const tileId = mem[mapRowOffset + (xOnMap >> 3)];
+                const tileDataAddress = signedTileIndices
+                    ? 0x9000 + (((tileId << 24) >> 24) << 4)
+                    : 0x8000 + (tileId << 4);
+                const tileRowAddress = tileDataAddress + tileRowByteOffset;
+                byte1 = mem[tileRowAddress];
+                byte2 = mem[tileRowAddress + 1];
             }
 
-            const tileRowAddress = tileDataAddress + (tileRow * 2);
-            const byte1 = this.memory[tileRowAddress];
-            const byte2 = this.memory[tileRowAddress + 1];
-
-            const bitPosition = 7 - (xOnMap % 8);
+            const bitPosition = 7 - pixelInTile;
             const colorNumber = (((byte2 >> bitPosition) & 1) << 1) | ((byte1 >> bitPosition) & 1);
-            const shade = (bgp >> (colorNumber * 2)) & 0x03;
+            const shade = (bgp >> (colorNumber << 1)) & 0x03;
 
-            const pixelIndex = this.line * this.screenWidth + x;
-            this.frameBuffer[pixelIndex] = shade;
-            this.bgPriorityBuffer[pixelIndex] = (colorNumber !== 0);
+            const pixelIndex = lineOffset + x;
+            frameBuf[pixelIndex] = shade;
+            prioBuf[pixelIndex] = colorNumber !== 0 ? 1 : 0;
         }
     }
 

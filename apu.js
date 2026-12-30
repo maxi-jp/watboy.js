@@ -18,6 +18,20 @@ class AudioRingBuffer {
         }
     }
 
+    pushStereo(left, right) {
+        this.buffer[this.writeIndex] = left;
+        this.buffer[(this.writeIndex + 1) % this.capacity] = right;
+        this.writeIndex = (this.writeIndex + 2) % this.capacity;
+        if (this.count + 2 > this.capacity) {
+            // Buffer full: drop oldest stereo pair to stay L/R aligned
+            this.readIndex = (this.readIndex + 2) % this.capacity;
+            this.count = this.capacity;
+        }
+        else {
+            this.count += 2;
+        }
+    }
+
     pop() {
         if (this.count === 0) {
             return 0;
@@ -47,7 +61,8 @@ const WATBOY_AUDIO_WORKLET_CODE = `
 class WatboyAudioProcessor extends AudioWorkletProcessor {
     constructor() {
         super();
-        this.capacity = 16384;
+        // Interleaved stereo ring buffer (16384 stereo frames = 32768 floats)
+        this.capacity = 32768;
         this.buffer = new Float32Array(this.capacity);
         this.readIndex = 0;
         this.writeIndex = 0;
@@ -62,13 +77,17 @@ class WatboyAudioProcessor extends AudioWorkletProcessor {
                 return;
             }
             if (data instanceof Float32Array) {
-                for (let i = 0; i < data.length; i++) {
+                const pairCount = data.length & ~1;
+                for (let i = 0; i < pairCount; i += 2) {
                     this.buffer[this.writeIndex] = data[i];
-                    this.writeIndex = (this.writeIndex + 1) % this.capacity;
-                    if (this.count === this.capacity) {
-                        this.readIndex = (this.readIndex + 1) % this.capacity;
-                    } else {
-                        this.count++;
+                    this.buffer[(this.writeIndex + 1) % this.capacity] = data[i + 1];
+                    this.writeIndex = (this.writeIndex + 2) % this.capacity;
+                    if (this.count + 2 > this.capacity) {
+                        this.readIndex = (this.readIndex + 2) % this.capacity;
+                        this.count = this.capacity;
+                    }
+                    else {
+                        this.count += 2;
                     }
                 }
             }
@@ -76,16 +95,22 @@ class WatboyAudioProcessor extends AudioWorkletProcessor {
     }
 
     process(inputs, outputs) {
-        const output = outputs[0][0];
-        if (!output) return true;
+        const outLeft = outputs[0][0];
+        const outRight = outputs[0][1];
+        if (!outLeft)
+            return true;
 
-        for (let i = 0; i < output.length; i++) {
-            if (this.count > 0) {
-                output[i] = this.buffer[this.readIndex];
-                this.readIndex = (this.readIndex + 1) % this.capacity;
-                this.count--;
-            } else {
-                output[i] = 0;
+        for (let i = 0; i < outLeft.length; i++) {
+            if (this.count >= 2) {
+                outLeft[i] = this.buffer[this.readIndex];
+                const r = this.buffer[(this.readIndex + 1) % this.capacity];
+                if (outRight) outRight[i] = r;
+                this.readIndex = (this.readIndex + 2) % this.capacity;
+                this.count -= 2;
+            }
+            else {
+                outLeft[i] = 0;
+                if (outRight) outRight[i] = 0;
             }
         }
         return true;
@@ -114,13 +139,15 @@ class APU {
         this.vinRight = false;
         this.soundPanning = 0xFF;
 
-        // Ring buffer and batching for AudioWorklet transfer
-        this.sampleBuffer = new AudioRingBuffer(8192);
-        this.workletBatchSize = 256;
+        // Interleaved stereo ring buffer and batching for AudioWorklet transfer
+        this.sampleBuffer = new AudioRingBuffer(16384); // 8192 stereo frames
+        this.workletBatchSize = 1024; // 512 interleaved stereo frames (~10.6ms @ 48kHz)
         this.workletBatch = new Float32Array(this.workletBatchSize);
         this.workletBatchIndex = 0;
         this.sampleClock = 0;
         this.samplesPerCycle = 0; // Will be calculated based on sample rate
+        this.lastLeftSample = 0;
+        this.lastRightSample = 0;
 
         // Add a check to resume audio context on user interaction
         if (typeof document !== 'undefined') {
@@ -169,7 +196,7 @@ class APU {
                     this.workletNode = new AudioWorkletNode(this.audioContext, 'watboy-audio-processor', {
                         numberOfInputs: 0,
                         numberOfOutputs: 1,
-                        outputChannelCount: [1]
+                        outputChannelCount: [2]
                     });
                     this._usingWorklet = true;
 
@@ -197,8 +224,8 @@ class APU {
         if (this.scriptNode || !this.audioContext) {
             return;
         }
-        // Fallback buffer size of 4096 backed by the O(1) AudioRingBuffer
-        this.scriptNode = this.audioContext.createScriptProcessor(4096, 0, 1);
+        // Fallback stereo buffer size of 4096 backed by the O(1) AudioRingBuffer
+        this.scriptNode = this.audioContext.createScriptProcessor(4096, 0, 2);
         this.scriptNode.onaudioprocess = this.ProcessAudio.bind(this);
         if (this.enabled) {
             this.scriptNode.connect(this.audioContext.destination);
@@ -253,43 +280,68 @@ class APU {
     }
 
     ProcessAudio(audioProcessingEvent) {
-        // Fallback ScriptProcessorNode callback using O(1) ring buffer
-        const outputBuffer = audioProcessingEvent.outputBuffer.getChannelData(0);
+        // Fallback ScriptProcessorNode stereo callback using O(1) ring buffer
+        const outLeft = audioProcessingEvent.outputBuffer.getChannelData(0);
+        const outRight = audioProcessingEvent.outputBuffer.numberOfChannels > 1
+            ? audioProcessingEvent.outputBuffer.getChannelData(1)
+            : null;
 
-        for (let i = 0; i < outputBuffer.length; i++) {
-            outputBuffer[i] = this.sampleBuffer.pop();
+        for (let i = 0; i < outLeft.length; i++) {
+            if (this.sampleBuffer.count >= 2) {
+                outLeft[i] = this.sampleBuffer.pop();
+                const r = this.sampleBuffer.pop();
+                if (outRight)
+                    outRight[i] = r;
+            }
+            else {
+                outLeft[i] = 0;
+                if (outRight)
+                    outRight[i] = 0;
+            }
         }
     }
 
-    // Generate a single audio sample at the current moment
-    GenerateSample() {
-        // Get bipolar (-1..1) sample from each channel
-        const ch1 = this.channel1.GetSample();
-        const ch2 = this.channel2.GetSample();
-        const ch3 = this.channel3.GetSample();
-        const ch4 = this.channel4.GetSample();
-
-        // Respect NR51 panning bits (bits 4-7 = left, bits 0-3 = right)
+    // Generate a single stereo sample pair into lastLeftSample / lastRightSample
+    GenerateStereoSample() {
         const pan = this.soundPanning;
         let left = 0;
         let right = 0;
 
-        if (pan & 0x10) left  += ch1;
-        if (pan & 0x20) left  += ch2;
-        if (pan & 0x40) left  += ch3;
-        if (pan & 0x80) left  += ch4;
+        if (this.channel1.enabled && (pan & 0x11)) {
+            const s = this.channel1.GetSample();
+            if (pan & 0x10) left += s;
+            if (pan & 0x01) right += s;
+        }
+        if (this.channel2.enabled && (pan & 0x22)) {
+            const s = this.channel2.GetSample();
+            if (pan & 0x20) left += s;
+            if (pan & 0x02) right += s;
+        }
+        if (this.channel3.enabled && (pan & 0x44)) {
+            const s = this.channel3.GetSample();
+            if (pan & 0x40) left += s;
+            if (pan & 0x04) right += s;
+        }
+        if (this.channel4.enabled && (pan & 0x88)) {
+            const s = this.channel4.GetSample();
+            if (pan & 0x80) left += s;
+            if (pan & 0x08) right += s;
+        }
 
-        if (pan & 0x01) right += ch1;
-        if (pan & 0x02) right += ch2;
-        if (pan & 0x04) right += ch3;
-        if (pan & 0x08) right += ch4;
+        // Apply NR50 master volume (0..7 -> 1..8 / 8)
+        const leftVol = (this.leftVolume + 1) * 0.03125;  // / 8 / 4
+        const rightVol = (this.rightVolume + 1) * 0.03125;
 
-        // Apply NR50 master volume (0..7 -> 1..8 / 8) and downmix to mono
-        const leftVol = (this.leftVolume + 1) / 8.0;
-        const rightVol = (this.rightVolume + 1) / 8.0;
-        const mixedSample = ((left * leftVol) + (right * rightVol)) / 8.0;
+        const l = left * leftVol;
+        const r = right * rightVol;
+        this.lastLeftSample = l > 1.0 ? 1.0 : (l < -1.0 ? -1.0 : l);
+        this.lastRightSample = r > 1.0 ? 1.0 : (r < -1.0 ? -1.0 : r);
+    }
 
-        return Math.max(-1.0, Math.min(1.0, mixedSample)); // Clamp to prevent distortion
+    // Mono helper kept for backwards compatibility
+    GenerateSample() {
+        this.GenerateStereoSample();
+        return (this.lastLeftSample + this.lastRightSample) * 0.5;
     }
 
     AdvanceChannelPhases() {
@@ -326,28 +378,29 @@ class APU {
             return;
         }
 
-        // Update each channel's internal timing first
-        this.channel1.UpdateTiming(cycles);
-        this.channel2.UpdateTiming(cycles);
-        this.channel3.UpdateTiming(cycles);
-        this.channel4.UpdateTiming(cycles);
+        // Update each enabled channel's internal timing first
+        if (this.channel1.enabled) this.channel1.UpdateTiming(cycles);
+        if (this.channel2.enabled) this.channel2.UpdateTiming(cycles);
+        if (this.channel3.enabled) this.channel3.UpdateTiming(cycles);
+        if (this.channel4.enabled) this.channel4.UpdateTiming(cycles);
 
         // Generate audio samples based on cycles
         this.sampleClock += cycles * this.samplesPerCycle;
         
-        // Generate samples for each whole sample period that has passed
+        // Generate stereo samples for each whole sample period that has passed
         while (this.sampleClock >= 1.0) {
             this.sampleClock -= 1.0;
-            
-            // Generate and buffer the sample (channels handle their own phase advancement)
-            const sample = this.GenerateSample();
+
+            this.GenerateStereoSample();
             if (this._usingWorklet && this.workletNode) {
-                this.workletBatch[this.workletBatchIndex++] = sample;
+                this.workletBatch[this.workletBatchIndex++] = this.lastLeftSample;
+                this.workletBatch[this.workletBatchIndex++] = this.lastRightSample;
                 if (this.workletBatchIndex >= this.workletBatchSize) {
                     this._flushWorkletBatch();
                 }
-            } else {
-                this.sampleBuffer.push(sample);
+            }
+            else {
+                this.sampleBuffer.pushStereo(this.lastLeftSample, this.lastRightSample);
             }
         }
 

@@ -14,8 +14,8 @@ Test it on https://maxi-jp.github.io/watboy.js/
     *   Switchable color palettes (Pocket, DMG-01, Hollow, Muddysand, WhishGB) and 1x–4x pixelated scaling.
 *   **APU (Audio):**
     *   All 4 DMG channels (2 square, programmable wave, LFSR noise).
-    *   `AudioWorkletNode` output backed by an $O(1)$ `Float32Array` ring buffer (with `ScriptProcessorNode` fallback).
-    *   Bipolar channel balancing, `NR50`/`NR51` volume & panning mix, accurate Ch3 wave pitch, and T-cycle Ch4 noise timing.
+    *   True stereo output via `AudioWorkletNode` backed by an interleaved $O(1)$ `Float32Array` ring buffer (with `ScriptProcessorNode` fallback).
+    *   Bipolar channel balancing, `NR50`/`NR51` left/right volume & panning, accurate Ch3 wave pitch, and T-cycle Ch4 noise timing.
 *   **Cartridge Support:**
     *   ROM-only cartridges.
     *   MBC1 (including MBC1M multicarts), MBC2 (512×4-bit RAM), MBC3 (with RTC latching & persistence), and MBC5 cartridges.
@@ -92,7 +92,7 @@ Most remaining acceptance tests (e.g. `*_timing.gb`, `ppu/*`, `timer/*`, `oam_dm
 
 ## TODO
 
--   [ ] Better audio support (AudioWorklet, ring buffer, bipolar balance, Ch3 pitch, NR51 panning, and Ch4 timing done; further accuracy/stereo output remaining).
+-   [x] True stereo audio output (`AudioWorklet`, interleaved ring buffer, bipolar balance, Ch3 pitch, `NR50`/`NR51` panning, and Ch4 timing).
 -   [ ] M-cycle accurate memory/timer/PPU timing (for Blargg `mem_timing.gb` and more Mooneye acceptance tests).
 -   [ ] OAM DMA stall/bus restrictions.
 -   [x] `MBC2` and `MBC1M` multicart support.
