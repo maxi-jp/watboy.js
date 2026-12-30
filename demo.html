@@ -264,6 +264,7 @@
                 <label class="group-title" for="fileInput">ROM Cartridge (.gb)</label>
                 <label class="btn-primary" for="fileInput">Load ROM</label>
                 <input type="file" name="fileInput" id="fileInput" accept=".gb,.gbc" class="visually-hidden">
+                <div class="status-line" id="demoRomTitle">no ROM loaded</div>
             </div>
 
             <div class="control-group">
@@ -361,6 +362,12 @@
             const mbc = hasRom ? gameboy.cpu.MBC : null;
             const canSave = Boolean(mbc && mbc.hasBattery && mbc.ram && mbc.ram.length > 0);
             const stateInfo = hasRom ? gameboy.GetSaveStateInfo() : null;
+
+            const romTitleEl = document.getElementById('demoRomTitle');
+            if (romTitleEl) {
+                const romId = hasRom ? gameboy.GetRomId() : null;
+                romTitleEl.textContent = romId ? romId.title : 'no ROM loaded';
+            }
 
             const statusEl = document.getElementById('demoStateStatus');
             if (statusEl) {
@@ -469,6 +476,25 @@
 
             // Click/touch on the CSS console buttons maps straight into Input.keyboard
             const dpadCross = document.getElementById('dpadCross');
+            const btnA = document.querySelector('.button-a');
+            const btnB = document.querySelector('.button-b');
+            const btnSelect = document.querySelector('.pill-button[data-key="32"]');
+            const btnStart = document.querySelector('.pill-button[data-key="13"]');
+
+            const syncShellButtons = () => {
+                if (dpadCross) {
+                    dpadCross.classList.toggle('tilt-up', Input.GetAction('GB_UP'));
+                    dpadCross.classList.toggle('tilt-down', Input.GetAction('GB_DOWN'));
+                    dpadCross.classList.toggle('tilt-left', Input.GetAction('GB_LEFT'));
+                    dpadCross.classList.toggle('tilt-right', Input.GetAction('GB_RIGHT'));
+                }
+                if (btnA) btnA.classList.toggle('pressed', Input.GetAction('GB_A'));
+                if (btnB) btnB.classList.toggle('pressed', Input.GetAction('GB_B'));
+                if (btnSelect) btnSelect.classList.toggle('pressed', Input.GetAction('GB_SELECT'));
+                if (btnStart) btnStart.classList.toggle('pressed', Input.GetAction('GB_START'));
+            };
+            window.updateDebugData = syncShellButtons;
+
             document.querySelectorAll('[data-key]').forEach((el) => {
                 const key = parseInt(el.dataset.key, 10);
                 const dir = el.dataset.dir;
