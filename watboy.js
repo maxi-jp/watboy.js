@@ -11,6 +11,8 @@ var showFPS = true;
 var audioEnabled = true;
 var canvasScale = 1;
 var isRewinding = false;
+var isFastForwarding = false;
+const FAST_FORWARD_MULTIPLIER = 3;
 
 var romInput = null;
 
@@ -81,6 +83,10 @@ function Init() {
     Input.RegisterAction('REWIND', [
         { type: 'key', code: KEY_R },
         { type: 'gamepad', code: 'LT' }
+    ]);
+    Input.RegisterAction('FAST_FORWARD', [
+        { type: 'key', code: KEY_F },
+        { type: 'gamepad', code: 'RT' }
     ]);
 
     gameboy.Initialize(canvas, ctx);
@@ -243,12 +249,19 @@ function Loop(currentTime) {
         window.quickLoadState();
 
     isRewinding = Input.GetAction('REWIND');
+    isFastForwarding = !isRewinding && Input.GetAction('FAST_FORWARD');
 
     while (acumDelta >= GB_FRAME_TIME) {
         if (isRewinding) {
             if (gameboy.RewindStep()) {
                 updateDebugData();
             }
+        }
+        else if (isFastForwarding && continousRun) {
+            for (let i = 0; i < FAST_FORWARD_MULTIPLIER; i++) {
+                gameboy.RunFrame();
+            }
+            updateDebugData();
         }
         else if (continousRun || Input.IsKeyDown(KEY_D)) {
             // Update the emulators state
@@ -286,19 +299,27 @@ function Draw(/** @type {CanvasRenderingContext2D} */ctx) {
         ctx.font = "bold 11px monospace";
         ctx.fillText("<< REWIND", canvas.width - 6, 15);
     }
+    else if (isFastForwarding) {
+        ctx.fillStyle = "rgba(0, 0, 0, 0.65)";
+        ctx.fillRect(canvas.width - 62, 2, 60, 18);
+        ctx.fillStyle = "#3ddc84";
+        ctx.textAlign = "right";
+        ctx.font = "bold 11px monospace";
+        ctx.fillText(`FF >> ${FAST_FORWARD_MULTIPLIER}x`, canvas.width - 6, 15);
+    }
 }
 
 function DrawStats(ctx) {
-    ctx.fillStyle = "rgba(0, 0, 0, 0.66)";
-    ctx.fillRect(0, 0, 120, 32);
+    ctx.fillStyle = "rgba(0, 0, 0, 0.65)";
+    ctx.fillRect(0, 0, 128, 32);
 
     ctx.fillStyle = "white";
     ctx.textAlign = "start";
-    ctx.font = "regular 10px monospace";
+    ctx.font = "bold 10px monospace";
 
-    ctx.fillText("FPS: " + fps, 2, 8);
-    ctx.fillText("FPS (dt): " + (1 / globalDT).toFixed(2), 2, 18);
-    ctx.fillText("deltaTime (ms): " + (globalDT * 1000).toFixed(2), 2, 28);
+    ctx.fillText(`FPS: ${fps}`, 2, 8);
+    ctx.fillText(`FPS (dt): ${(1 / globalDT).toFixed(2)}`, 2, 18);
+    ctx.fillText(`deltaTime (ms): ${(globalDT * 1000).toFixed(2)}`, 2, 28);
 }
 
 async function loadBIOS(BIOSPath, onload) {
