@@ -440,4 +440,27 @@ class GameBoyGPU {
     Print(cycles) {
         console.log(`GPU Update: step=${this.cpu.steps}, cycles=${cycles}, modeClock=${this.modeClock}, mode=${this.mode}, line=${this.line}`);
     }
+
+    GetState() {
+        return {
+            frameBuffer: new Uint8Array(this.frameBuffer),
+            bgPriorityBuffer: new Uint8Array(this.bgPriorityBuffer),
+            mode: this.mode,
+            modeClock: this.modeClock,
+            line: this.line,
+            windowLineCounter: this.windowLineCounter,
+            lcdDisabledDuringVBlank: this.lcdDisabledDuringVBlank
+        };
+    }
+
+    LoadState(state) {
+        if (!state) return;
+        if (state.frameBuffer) this.frameBuffer.set(state.frameBuffer.subarray(0, this.frameBuffer.length));
+        if (state.bgPriorityBuffer) this.bgPriorityBuffer.set(state.bgPriorityBuffer.subarray(0, this.bgPriorityBuffer.length));
+        this.mode = state.mode ?? GPU_MODES.OAM_SEARCH;
+        this.modeClock = state.modeClock ?? 0;
+        this.line = state.line ?? 0;
+        this.windowLineCounter = state.windowLineCounter ?? 0;
+        this.lcdDisabledDuringVBlank = Boolean(state.lcdDisabledDuringVBlank);
+    }
 }

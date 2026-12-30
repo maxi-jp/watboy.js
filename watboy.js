@@ -68,6 +68,16 @@ function Init() {
     Input.SetupMouseEvents(canvas);
     Input.SetupGamepadEvents();
 
+    // Quick save / quick load shortcuts
+    Input.RegisterAction('QUICK_SAVE', [
+        { type: 'key', code: KEY_E },
+        { type: 'gamepad', code: 'RB' }
+    ]);
+    Input.RegisterAction('QUICK_LOAD', [
+        { type: 'key', code: KEY_Q },
+        { type: 'gamepad', code: 'LB' }
+    ]);
+
     gameboy.Initialize(canvas, ctx);
 
     updateDebugData();
@@ -124,6 +134,67 @@ function Init() {
         };
         reader.readAsArrayBuffer(file);
     });
+
+    function showStateFeedback(msg) {
+        if (typeof debugData !== 'undefined') {
+            debugData.stateMessage = msg;
+            setTimeout(() => {
+                if (debugData.stateMessage === msg) {
+                    debugData.stateMessage = null;
+                    updateDebugData();
+                }
+            }, 3000);
+        }
+        updateDebugData();
+    }
+
+    function quickSaveState() {
+        if (!gameboy.romLoaded) return;
+        const res = gameboy.SaveStateToStorage();
+        showStateFeedback(res.ok ? 'state saved!' : res.error);
+    }
+
+    function quickLoadState() {
+        if (!gameboy.romLoaded) return;
+        const res = gameboy.LoadStateFromStorage();
+        showStateFeedback(res.ok ? 'state loaded!' : res.error);
+    }
+
+    window.quickSaveState = quickSaveState;
+    window.quickLoadState = quickLoadState;
+
+    document.getElementById('saveStateBtn')?.addEventListener('click', quickSaveState);
+    document.getElementById('loadStateBtn')?.addEventListener('click', quickLoadState);
+
+    document.getElementById('exportStateBtn')?.addEventListener('click', () => {
+        const exported = gameboy.ExportSaveStateFile();
+        if (!exported) return;
+        const blob = new Blob([exported.data], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = exported.filename;
+        a.click();
+        URL.revokeObjectURL(url);
+        showStateFeedback('state downloaded!');
+    });
+
+    document.getElementById('importStateInput')?.addEventListener('change', (event) => {
+        const file = event.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const res = gameboy.ImportSaveStateFile(e.target.result);
+            if (!res.ok) {
+                alert(res.error);
+                showStateFeedback(res.error);
+            } else {
+                showStateFeedback('state loaded from file!');
+            }
+            event.target.value = '';
+        };
+        reader.readAsText(file);
+    });
 }
 
 function Start() {
@@ -159,6 +230,12 @@ function Loop(currentTime) {
 
     if (Input.IsKeyDown(KEY_S))
         continousRun = !continousRun;
+
+    if (Input.GetActionDown('QUICK_SAVE') && window.quickSaveState)
+        window.quickSaveState();
+
+    if (Input.GetActionDown('QUICK_LOAD') && window.quickLoadState)
+        window.quickLoadState();
 
     while (acumDelta >= GB_FRAME_TIME) {
         if (continousRun || Input.IsKeyDown(KEY_D)) {

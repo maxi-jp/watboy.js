@@ -80,4 +80,19 @@ class GameBoyTimer {
         this.divCounter = 0;
         this.memory[0xFF04] = 0; // direct write, avoid looping
     }
+
+    GetState() {
+        return {
+            divCounter: this.divCounter,
+            timaCounter: this.timaCounter,
+            timaOverflowed: this.timaOverflowed
+        };
+    }
+
+    LoadState(state) {
+        if (!state) return;
+        this.divCounter = state.divCounter ?? 0;
+        this.timaCounter = state.timaCounter ?? 0;
+        this.timaOverflowed = Boolean(state.timaOverflowed);
+    }
 }

@@ -17,13 +17,16 @@ const debugData = {
         ie: null
     },
     lastInstruction: null,
-    saveStatus: null
+    saveStatus: null,
+    stateStatus: null,
+    stateMessage: null
 }
 
 function InitDebugData() {
     // get html debug element references
     debugData.serial = document.querySelector('#serial > span');
     debugData.saveStatus = document.getElementById('save_status');
+    debugData.stateStatus = document.getElementById('state_status');
     for (const prop in debugData.registers) {
         debugData.registers[prop] = document.getElementById(`reg_${prop}`);
     }
@@ -86,6 +89,36 @@ function updateDebugData() {
         if (exportBtn) exportBtn.disabled = !canSave;
         if (importInput) importInput.disabled = !canSave;
         if (importLabel) importLabel.classList.toggle('disabled', !canSave);
+    }
+
+    if (debugData.stateStatus) {
+        const hasRom = Boolean(gameboy.romLoaded && gameboy.cpu.MBC);
+        const stateInfo = hasRom ? gameboy.GetSaveStateInfo() : null;
+        let stateText = 'no ROM loaded';
+        if (hasRom) {
+            if (debugData.stateMessage) {
+                stateText = debugData.stateMessage;
+            } else if (stateInfo && stateInfo.exists) {
+                const when = stateInfo.timestamp ? new Date(stateInfo.timestamp).toLocaleTimeString() : 'saved';
+                stateText = `saved (${when})`;
+            } else {
+                stateText = 'none';
+            }
+        }
+        debugData.stateStatus.innerText = stateText;
+
+        const saveStateBtn = document.getElementById('saveStateBtn');
+        const loadStateBtn = document.getElementById('loadStateBtn');
+        const exportStateBtn = document.getElementById('exportStateBtn');
+        const importStateInput = document.getElementById('importStateInput');
+        const importStateLabel = document.getElementById('importStateLabel');
+        const hasSavedState = Boolean(stateInfo && stateInfo.exists);
+
+        if (saveStateBtn) saveStateBtn.disabled = !hasRom;
+        if (loadStateBtn) loadStateBtn.disabled = !hasRom || !hasSavedState;
+        if (exportStateBtn) exportStateBtn.disabled = !hasRom;
+        if (importStateInput) importStateInput.disabled = !hasRom;
+        if (importStateLabel) importStateLabel.classList.toggle('disabled', !hasRom);
     }
 }
 

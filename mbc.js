@@ -223,6 +223,29 @@ class MBC1 extends MBC {
         this.ram[ramAddress] = value;
         this._scheduleSave();
     }
+
+    GetState() {
+        return {
+            type: 'MBC1',
+            ram: this.ram ? new Uint8Array(this.ram) : null,
+            romBankLow: this.romBankLow,
+            secondaryBank: this.secondaryBank,
+            ramEnabled: this.ramEnabled,
+            mode: this.mode
+        };
+    }
+
+    LoadState(state) {
+        if (!state) return;
+        this._cancelPendingSave();
+        if (state.ram && this.ram) {
+            this.ram.set(state.ram.subarray(0, this.ram.length));
+        }
+        this.romBankLow = state.romBankLow ?? 1;
+        this.secondaryBank = state.secondaryBank ?? 0;
+        this.ramEnabled = Boolean(state.ramEnabled);
+        this.mode = state.mode ?? 0;
+    }
 }
 
 class MBC3 extends MBC {
@@ -388,6 +411,36 @@ class MBC3 extends MBC {
         }
         this._scheduleSave();
     }
+
+    GetState() {
+        this._updateRtc();
+        return {
+            type: 'MBC3',
+            ram: this.ram ? new Uint8Array(this.ram) : null,
+            romBank: this.romBank,
+            ramOrRtcSelect: this.ramOrRtcSelect,
+            ramRtcEnabled: this.ramRtcEnabled,
+            rtc: { ...this.rtc },
+            latchedRtc: { ...this.latchedRtc },
+            latchState: this.latchState,
+            lastRtcTimestamp: this.lastRtcTimestamp
+        };
+    }
+
+    LoadState(state) {
+        if (!state) return;
+        this._cancelPendingSave();
+        if (state.ram && this.ram) {
+            this.ram.set(state.ram.subarray(0, this.ram.length));
+        }
+        this.romBank = state.romBank ?? 1;
+        this.ramOrRtcSelect = state.ramOrRtcSelect ?? 0;
+        this.ramRtcEnabled = Boolean(state.ramRtcEnabled);
+        if (state.rtc) this.rtc = { ...this.rtc, ...state.rtc };
+        if (state.latchedRtc) this.latchedRtc = { ...this.latchedRtc, ...state.latchedRtc };
+        this.latchState = state.latchState ?? 0xFF;
+        this.lastRtcTimestamp = state.lastRtcTimestamp ?? Date.now();
+    }
 }
 
 class MBC5 extends MBC {
@@ -443,6 +496,27 @@ class MBC5 extends MBC {
         this.ram[ramAddress] = value;
         this._scheduleSave();
     }
+
+    GetState() {
+        return {
+            type: 'MBC5',
+            ram: this.ram ? new Uint8Array(this.ram) : null,
+            romBank: this.romBank,
+            ramBank: this.ramBank,
+            ramEnabled: this.ramEnabled
+        };
+    }
+
+    LoadState(state) {
+        if (!state) return;
+        this._cancelPendingSave();
+        if (state.ram && this.ram) {
+            this.ram.set(state.ram.subarray(0, this.ram.length));
+        }
+        this.romBank = state.romBank ?? 1;
+        this.ramBank = state.ramBank ?? 0;
+        this.ramEnabled = Boolean(state.ramEnabled);
+    }
 }
 
 class ROM_ONLY extends MBC {
@@ -469,4 +543,10 @@ class ROM_ONLY extends MBC {
     WriteRam(address, value) {
         // No RAM to write to.
     }
+
+    GetState() {
+        return { type: 'ROM_ONLY', ram: null };
+    }
+
+    LoadState() { }
 }

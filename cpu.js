@@ -3360,4 +3360,59 @@ class GameBoyCPU {
     }
 
 // #endregion (opcode functions)
+
+    GetState() {
+        const r = this.registers;
+        return {
+            registers: {
+                A: r.A, B: r.B, C: r.C, D: r.D,
+                E: r.E, F: r.F, H: r.H, L: r.L,
+                SP: r.SP, PC: r.PC, lastPC: r.lastPC
+            },
+            memory: new Uint8Array(this.memory),
+            steps: this.steps,
+            lastInstructionSize: this.lastInstructionSize,
+            PCJumped: this.PCJumped,
+            interruptsEnabled: this.interruptsEnabled,
+            stopEnabled: this.stopEnabled,
+            haltEnabled: this.haltEnabled,
+            imeCounter: this.imeCounter,
+            haltBug: this.haltBug,
+            haltBugScheduled: this.haltBugScheduled,
+            dmaCycles: this.dmaCycles,
+            serialBuffer: this.serialBuffer
+        };
+    }
+
+    LoadState(state) {
+        if (!state) return;
+        const r = state.registers;
+        if (r) {
+            this.registers.A = r.A;
+            this.registers.B = r.B;
+            this.registers.C = r.C;
+            this.registers.D = r.D;
+            this.registers.E = r.E;
+            this.registers.setF_pop(r.F);
+            this.registers.H = r.H;
+            this.registers.L = r.L;
+            this.registers.SP = r.SP;
+            this.registers.PC = r.PC;
+            this.registers.lastPC = r.lastPC ?? r.PC;
+        }
+        if (state.memory) {
+            this.memory.set(state.memory.subarray(0, this.memory.length));
+        }
+        this.steps = state.steps ?? 0;
+        this.lastInstructionSize = state.lastInstructionSize ?? 0;
+        this.PCJumped = Boolean(state.PCJumped);
+        this.interruptsEnabled = Boolean(state.interruptsEnabled);
+        this.stopEnabled = Boolean(state.stopEnabled);
+        this.haltEnabled = Boolean(state.haltEnabled);
+        this.imeCounter = state.imeCounter ?? 0;
+        this.haltBug = Boolean(state.haltBug);
+        this.haltBugScheduled = Boolean(state.haltBugScheduled);
+        this.dmaCycles = state.dmaCycles ?? 0;
+        this.serialBuffer = state.serialBuffer ?? '';
+    }
 }

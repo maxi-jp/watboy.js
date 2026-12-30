@@ -94,4 +94,19 @@ class Joypad {
         // Unused bits 7 and 6 are kept high.
         this.cpu.memory[0xFF00] = (p1 & 0x30) | p1Input | 0xC0;
     }
+
+    GetState() {
+        return {
+            previousState: this.previousState,
+            actionBits: this.actionBits,
+            directionBits: this.directionBits
+        };
+    }
+
+    LoadState(state) {
+        if (!state) return;
+        this.previousState = state.previousState ?? 0xFF;
+        this.actionBits = state.actionBits ?? 0x0F;
+        this.directionBits = state.directionBits ?? 0x0F;
+    }
 }

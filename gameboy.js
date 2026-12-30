@@ -101,4 +101,190 @@ class GameBoy {
         }
         return mbc.ImportSRAM(data);
     }
+
+    GetRomId() {
+        if (!this.romLoaded || !this.cpu || !this.cpu.MBC) {
+            return null;
+        }
+        const rom = this.romLoaded;
+        let title = '';
+        for (let i = 0x0134; i <= 0x0143; i++) {
+            const ch = rom[i];
+            if (ch === 0) break;
+            if (ch >= 0x20 && ch <= 0x7E) title += String.fromCharCode(ch);
+        }
+        const checksum = ((rom[0x014E] << 8) | rom[0x014F]) & 0xFFFF;
+        return {
+            saveKey: this.cpu.MBC.saveKey,
+            title: title.trim() || 'ROM',
+            checksum,
+            length: rom.length,
+            mbcType: rom[0x0147]
+        };
+    }
+
+    GetSaveStateKey() {
+        const romId = this.GetRomId();
+        if (!romId || !romId.saveKey) return null;
+        return `watboy_state_${romId.saveKey.replace(/^watboy_sav_/, '')}`;
+    }
+
+    // Fast raw in-memory snapshot (reusable for Rewind ring buffer)
+    CaptureSnapshot() {
+        if (!this.romLoaded || !this.cpu || !this.cpu.MBC) {
+            return null;
+        }
+        return {
+            cpu: this.cpu.GetState(),
+            mbc: this.cpu.MBC.GetState(),
+            timer: this.timer.GetState(),
+            gpu: this.gpu.GetState(),
+            apu: this.apu.GetState(),
+            joypad: this.joypad.GetState()
+        };
+    }
+
+    RestoreSnapshot(snapshot) {
+        if (!snapshot || !this.cpu || !this.cpu.MBC) {
+            return false;
+        }
+        this.cpu.LoadState(snapshot.cpu);
+        this.cpu.MBC.LoadState(snapshot.mbc);
+        this.timer.LoadState(snapshot.timer);
+        this.gpu.LoadState(snapshot.gpu);
+        this.apu.LoadState(snapshot.apu);
+        this.joypad.LoadState(snapshot.joypad);
+        this.gpu.DrawFrame();
+        return true;
+    }
+
+    SerializeSaveState(snapshot = null) {
+        const romId = this.GetRomId();
+        const snap = snapshot || this.CaptureSnapshot();
+        if (!romId || !snap) {
+            return null;
+        }
+        return JSON.stringify({
+            format: 'watboy-savestate',
+            version: 1,
+            timestamp: Date.now(),
+            romId,
+            state: {
+                cpu: { ...snap.cpu, memory: uint8ToBase64(snap.cpu.memory) },
+                mbc: { ...snap.mbc, ram: snap.mbc.ram ? uint8ToBase64(snap.mbc.ram) : null },
+                timer: snap.timer,
+                gpu: {
+                    ...snap.gpu,
+                    frameBuffer: uint8ToBase64(snap.gpu.frameBuffer),
+                    bgPriorityBuffer: uint8ToBase64(snap.gpu.bgPriorityBuffer)
+                },
+                apu: snap.apu,
+                joypad: snap.joypad
+            }
+        });
+    }
+
+    DeserializeSaveState(rawJson) {
+        const currentRom = this.GetRomId();
+        if (!currentRom) {
+            return { ok: false, error: 'No ROM is currently loaded.' };
+        }
+        let payload;
+        try {
+            payload = typeof rawJson === 'string' ? JSON.parse(rawJson) : rawJson;
+        } catch (err) {
+            return { ok: false, error: 'Invalid save state file (bad JSON).' };
+        }
+        if (!payload || payload.format !== 'watboy-savestate' || payload.version !== 1 || !payload.romId || !payload.state) {
+            return { ok: false, error: 'Unrecognized or unsupported save state format.' };
+        }
+        const id = payload.romId;
+        if (
+            id.saveKey !== currentRom.saveKey ||
+            id.checksum !== currentRom.checksum ||
+            id.length !== currentRom.length ||
+            id.mbcType !== currentRom.mbcType
+        ) {
+            return {
+                ok: false,
+                error: `Save state is for "${id.title}", not "${currentRom.title}".`
+            };
+        }
+
+        const st = payload.state;
+        const snapshot = {
+            cpu: { ...st.cpu, memory: base64ToUint8(st.cpu.memory) },
+            mbc: { ...st.mbc, ram: st.mbc.ram ? base64ToUint8(st.mbc.ram) : null },
+            timer: st.timer,
+            gpu: {
+                ...st.gpu,
+                frameBuffer: base64ToUint8(st.gpu.frameBuffer),
+                bgPriorityBuffer: base64ToUint8(st.gpu.bgPriorityBuffer)
+            },
+            apu: st.apu,
+            joypad: st.joypad
+        };
+        return { ok: true, timestamp: payload.timestamp || null, snapshot };
+    }
+
+    SaveStateToStorage() {
+        const key = this.GetSaveStateKey();
+        const serialized = this.SerializeSaveState();
+        if (!key || !serialized || typeof localStorage === 'undefined') {
+            return { ok: false, error: 'Unable to save state.' };
+        }
+        try {
+            localStorage.setItem(key, serialized);
+            return { ok: true, key, timestamp: Date.now() };
+        } catch (err) {
+            return { ok: false, error: 'Failed to store save state in localStorage.' };
+        }
+    }
+
+    LoadStateFromStorage() {
+        const key = this.GetSaveStateKey();
+        if (!key || typeof localStorage === 'undefined') {
+            return { ok: false, error: 'No ROM loaded.' };
+        }
+        const raw = localStorage.getItem(key);
+        if (!raw) {
+            return { ok: false, error: 'No save state found in localStorage.' };
+        }
+        const parsed = this.DeserializeSaveState(raw);
+        if (!parsed.ok) return parsed;
+        this.RestoreSnapshot(parsed.snapshot);
+        return { ok: true, timestamp: parsed.timestamp };
+    }
+
+    GetSaveStateInfo() {
+        const key = this.GetSaveStateKey();
+        if (!key || typeof localStorage === 'undefined') {
+            return null;
+        }
+        const raw = localStorage.getItem(key);
+        if (!raw) return { exists: false, key, timestamp: null };
+        try {
+            const parsed = JSON.parse(raw);
+            return { exists: true, key, timestamp: parsed.timestamp || null };
+        } catch {
+            return { exists: true, key, timestamp: null };
+        }
+    }
+
+    ExportSaveStateFile() {
+        const romId = this.GetRomId();
+        const serialized = this.SerializeSaveState();
+        if (!romId || !serialized) return null;
+        return {
+            filename: `${romId.saveKey.replace(/^watboy_sav_/, '')}.state`,
+            data: serialized
+        };
+    }
+
+    ImportSaveStateFile(rawJson) {
+        const parsed = this.DeserializeSaveState(rawJson);
+        if (!parsed.ok) return parsed;
+        this.RestoreSnapshot(parsed.snapshot);
+        return { ok: true, timestamp: parsed.timestamp };
+    }
 }

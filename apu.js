@@ -426,6 +426,74 @@ class APU {
         this.channel3.Stop();
         this.channel4.Stop();
     }
+
+    GetState() {
+        const snapshotChannel = (ch, fields) => {
+            if (!ch) return null;
+            const out = {};
+            for (const f of fields) out[f] = ch[f];
+            return out;
+        };
+
+        return {
+            frameSequencerClock: this.frameSequencerClock,
+            frameSequencerStep: this.frameSequencerStep,
+            leftVolume: this.leftVolume,
+            rightVolume: this.rightVolume,
+            vinLeft: this.vinLeft,
+            vinRight: this.vinRight,
+            soundPanning: this.soundPanning,
+            sampleClock: this.sampleClock,
+            channel1: snapshotChannel(this.channel1, [
+                'enabled', 'lengthCounter', 'lengthEnabled', 'initialVolume', 'currentVolume',
+                'envelopeDirection', 'envelopePeriod', 'envelopeCounter', 'frequency', 'shadowFrequency',
+                'sweepPeriod', 'sweepDirection', 'sweepShift', 'sweepCounter', 'sweepEnabled',
+                'phase', 'dutyCycle', 'timingCounter'
+            ]),
+            channel2: snapshotChannel(this.channel2, [
+                'enabled', 'lengthCounter', 'lengthEnabled', 'initialVolume', 'currentVolume',
+                'envelopeDirection', 'envelopePeriod', 'envelopeCounter', 'frequency',
+                'phase', 'dutyCycle', 'timingCounter'
+            ]),
+            channel3: snapshotChannel(this.channel3, [
+                'enabled', 'lengthCounter', 'lengthEnabled', 'volumeLevel',
+                'frequency', 'phase', 'gain', 'timingCounter'
+            ]),
+            channel4: snapshotChannel(this.channel4, [
+                'enabled', 'lengthCounter', 'lengthEnabled', 'initialVolume', 'currentVolume',
+                'envelopeDirection', 'envelopePeriod', 'envelopeCounter', 'lfsr',
+                'clockShift', 'widthMode', 'divisorCode', 'sampleCounter', 'samplePeriod'
+            ])
+        };
+    }
+
+    LoadState(state) {
+        if (!state) return;
+        this.frameSequencerClock = state.frameSequencerClock ?? 0;
+        this.frameSequencerStep = state.frameSequencerStep ?? 0;
+        this.leftVolume = state.leftVolume ?? 7;
+        this.rightVolume = state.rightVolume ?? 7;
+        this.vinLeft = Boolean(state.vinLeft);
+        this.vinRight = Boolean(state.vinRight);
+        this.soundPanning = state.soundPanning ?? 0xFF;
+        this.sampleClock = state.sampleClock ?? 0;
+
+        // Clear queued audio to avoid stale glitches on state load
+        this.sampleBuffer.clear();
+        this.workletBatchIndex = 0;
+        if (this.workletNode) {
+            this.workletNode.port.postMessage({ type: 'clear' });
+        }
+
+        const restoreChannel = (ch, data) => {
+            if (!ch || !data) return;
+            Object.assign(ch, data);
+        };
+        restoreChannel(this.channel1, state.channel1);
+        restoreChannel(this.channel2, state.channel2);
+        restoreChannel(this.channel3, state.channel3);
+        restoreChannel(this.channel4, state.channel4);
+    }
 }
 
 class Channel1 {

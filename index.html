@@ -100,6 +100,18 @@
                         </div>
                     </div>
 
+                    <div class="status-row" id="savestate">
+                        <div class="status-label">Save State</div>
+                        <span id="state_status" class="status-box">no ROM loaded</span>
+                        <div class="save-actions save-actions-grid">
+                            <button type="button" id="saveStateBtn" class="btn-secondary" disabled>Save State</button>
+                            <button type="button" id="loadStateBtn" class="btn-secondary" disabled>Load State</button>
+                            <button type="button" id="exportStateBtn" class="btn-secondary" disabled>Download .state</button>
+                            <label id="importStateLabel" class="btn-secondary disabled" for="importStateInput">Upload .state</label>
+                            <input type="file" id="importStateInput" accept=".state,.json" class="visually-hidden" disabled>
+                        </div>
+                    </div>
+
                     <div class="status-row" id="serial">
                         <div class="status-label">Serial Output</div>
                         <span class="status-box serial-box">empty</span>
@@ -142,8 +154,10 @@
                         <li><kbd>Space</kbd> Select</li>
                         <li><kbd>S</kbd> Run / Pause</li>
                         <li><kbd>D</kbd> Step frame</li>
+                        <li><kbd>E</kbd> Quick Save</li>
+                        <li><kbd>Q</kbd> Quick Load</li>
                     </ul>
-                    <p class="controls-note">Gamepad: D-pad / Left stick, A/B, Start, Back</p>
+                    <p class="controls-note">Gamepad: D-pad / Left stick, A/B, Start, Back, RB Save, LB Load</p>
                 </section>
             </aside>
         </main>
