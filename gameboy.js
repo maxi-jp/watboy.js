@@ -194,6 +194,7 @@ class GameBoy {
                 gpu: {
                     ...snap.gpu,
                     frameBuffer: uint8ToBase64(snap.gpu.frameBuffer),
+                    displayBuffer: snap.gpu.displayBuffer ? uint8ToBase64(snap.gpu.displayBuffer) : null,
                     bgPriorityBuffer: uint8ToBase64(snap.gpu.bgPriorityBuffer)
                 },
                 apu: snap.apu,
@@ -237,6 +238,7 @@ class GameBoy {
             gpu: {
                 ...st.gpu,
                 frameBuffer: base64ToUint8(st.gpu.frameBuffer),
+                displayBuffer: st.gpu.displayBuffer ? base64ToUint8(st.gpu.displayBuffer) : null,
                 bgPriorityBuffer: base64ToUint8(st.gpu.bgPriorityBuffer)
             },
             apu: st.apu,

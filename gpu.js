@@ -28,6 +28,7 @@ class GameBoyGPU {
         this.memory = cpu.memory;
 
         this.frameBuffer = new Uint8Array(this.screenWidth * this.screenHeight).fill(0);
+        this.displayBuffer = new Uint8Array(this.screenWidth * this.screenHeight).fill(0);
         this.bgPriorityBuffer = new Uint8Array(this.screenWidth * this.screenHeight).fill(0);
 
         this.imageData = ctx.createImageData(this.screenWidth, this.screenHeight);
@@ -74,6 +75,7 @@ class GameBoyGPU {
                     this.UpdateLY(); // Update LY register and check LYC
 
                     if (this.line === 144) {
+                        this.displayBuffer.set(this.frameBuffer);
                         this.SetMode(GPU_MODES.VBLANK);
                         this.cpu.RequestInterrupt(this.cpu.INT.VBLANK);
                     }
@@ -388,8 +390,8 @@ class GameBoyGPU {
     }
 
     RenderAsImageData() {
-        for (let i = 0; i < this.frameBuffer.length; i++) {
-            const shadeIndex = this.frameBuffer[i]; // This is 0, 1, 2, or 3
+        for (let i = 0; i < this.displayBuffer.length; i++) {
+            const shadeIndex = this.displayBuffer[i]; // This is 0, 1, 2, or 3
             const color = this.currentPalet[shadeIndex];
 
             const pixelIndex = i * 4;
@@ -444,6 +446,7 @@ class GameBoyGPU {
     GetState() {
         return {
             frameBuffer: new Uint8Array(this.frameBuffer),
+            displayBuffer: new Uint8Array(this.displayBuffer),
             bgPriorityBuffer: new Uint8Array(this.bgPriorityBuffer),
             mode: this.mode,
             modeClock: this.modeClock,
@@ -454,9 +457,21 @@ class GameBoyGPU {
     }
 
     LoadState(state) {
-        if (!state) return;
-        if (state.frameBuffer) this.frameBuffer.set(state.frameBuffer.subarray(0, this.frameBuffer.length));
-        if (state.bgPriorityBuffer) this.bgPriorityBuffer.set(state.bgPriorityBuffer.subarray(0, this.bgPriorityBuffer.length));
+        if (!state)
+            return;
+
+        if (state.frameBuffer)
+            this.frameBuffer.set(state.frameBuffer.subarray(0, this.frameBuffer.length));
+        if (state.displayBuffer) {
+            this.displayBuffer.set(state.displayBuffer.subarray(0, this.displayBuffer.length));
+        }
+        else if (state.frameBuffer) {
+            this.displayBuffer.set(state.frameBuffer.subarray(0, this.displayBuffer.length));
+        }
+
+        if (state.bgPriorityBuffer)
+            this.bgPriorityBuffer.set(state.bgPriorityBuffer.subarray(0, this.bgPriorityBuffer.length));
+        
         this.mode = state.mode ?? GPU_MODES.OAM_SEARCH;
         this.modeClock = state.modeClock ?? 0;
         this.line = state.line ?? 0;
