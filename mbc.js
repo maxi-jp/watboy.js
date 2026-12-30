@@ -21,6 +21,7 @@ function getCartridgeSaveKey(romData) {
     }
     title = title.trim().replace(/[^A-Za-z0-9_-]/g, '_') || 'ROM';
     const checksum = ((romData[0x014E] << 8) | romData[0x014F]).toString(16).padStart(4, '0');
+    
     return `watboy_sav_${title}_${checksum}`;
 }
 
@@ -30,6 +31,7 @@ function uint8ToBase64(bytes) {
     for (let i = 0; i < bytes.length; i += chunkSize) {
         binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
     }
+
     return btoa(binary);
 }
 
@@ -39,6 +41,7 @@ function base64ToUint8(base64) {
     for (let i = 0; i < binary.length; i++) {
         bytes[i] = binary.charCodeAt(i);
     }
+
     return bytes;
 }
 
@@ -72,10 +75,13 @@ class MBC {
         if (!this.hasBattery || !this.saveKey || typeof localStorage === 'undefined') {
             return;
         }
+
         this._ramDirty = true;
+
         if (this._saveTimer !== null) {
             return;
         }
+
         this._saveTimer = setTimeout(() => {
             this._saveTimer = null;
             if (this._ramDirty) {
@@ -101,9 +107,11 @@ class MBC {
             };
             localStorage.setItem(this.saveKey, JSON.stringify(payload));
             this._ramDirty = false;
+
             return true;
         } catch (err) {
             console.warn('Failed to save SRAM:', err);
+
             return false;
         }
     }
@@ -114,15 +122,20 @@ class MBC {
         }
         try {
             const raw = localStorage.getItem(this.saveKey);
-            if (!raw) return false;
+            if (!raw)
+                return false;
+
             const payload = JSON.parse(raw);
+
             if (payload && payload.ram && this.ram && this.ram.length > 0) {
                 const decoded = base64ToUint8(payload.ram);
                 this.ram.set(decoded.subarray(0, this.ram.length));
             }
+
             if (payload && payload.extra) {
                 this._loadExtraSaveData(payload.extra);
             }
+
             return true;
         } catch (err) {
             console.warn('Failed to load SRAM:', err);
@@ -146,13 +159,31 @@ class MBC {
         if (!this.ram || this.ram.length === 0 || !data) {
             return false;
         }
+
         this._cancelPendingSave();
         const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
         this.ram.fill(0);
         this.ram.set(bytes.subarray(0, this.ram.length));
         this.SaveSRAM();
+
         return true;
     }
+}
+
+function isMbc1Multicart(romData) {
+    if (!romData || romData.length !== 0x100000) {
+        return false;
+    }
+    const checkLogoAt = (bank) => {
+        const base = bank * 0x4000;
+        for (let i = 0x0104; i <= 0x0133; i++) {
+            if (romData[base + i] !== romData[i]) {
+                return false;
+            }
+        }
+        return true;
+    };
+    return checkLogoAt(0x10) && checkLogoAt(0x20) && checkLogoAt(0x30);
 }
 
 class MBC1 extends MBC {
@@ -161,6 +192,7 @@ class MBC1 extends MBC {
 
         const headerRamSize = getRamSizeBytes(romData[0x0149]);
         this.ram = new Uint8Array(headerRamSize);
+        this.isMulticart = isMbc1Multicart(romData);
         this.romBankLow = 1;  // 5-bit register (0x2000-0x3FFF)
         this.secondaryBank = 0; // 2-bit register (0x4000-0x5FFF)
         this.ramEnabled = false;
@@ -171,6 +203,9 @@ class MBC1 extends MBC {
 
     // Backwards-compatible getters for debugging
     get romBank() {
+        if (this.isMulticart) {
+            return ((this.secondaryBank << 4) | (this.romBankLow & 0x0F)) & 0x3F;
+        }
         return ((this.secondaryBank << 5) | this.romBankLow) & 0x7F;
     }
 
@@ -181,26 +216,32 @@ class MBC1 extends MBC {
     HandleWrite(address, value) {
         if (address < 0x2000) { // RAM Enable
             this.ramEnabled = (value & 0x0F) === 0x0A;
-        } else if (address < 0x4000) { // ROM Bank Number (lower 5 bits)
+        }
+        else if (address < 0x4000) { // ROM Bank Number (lower 5 bits)
             const bank = value & 0x1F;
             this.romBankLow = bank === 0 ? 1 : bank;
-        } else if (address < 0x6000) { // RAM Bank or ROM Bank upper 2 bits
+        }
+        else if (address < 0x6000) { // RAM Bank or ROM Bank upper 2 bits
             this.secondaryBank = value & 0x03;
-        } else if (address < 0x8000) { // Banking Mode Select
+        }
+        else if (address < 0x8000) { // Banking Mode Select
             this.mode = value & 1;
         }
     }
 
     ReadRom(address) {
         const totalBanks = Math.max(1, Math.floor(this.rom.length / 0x4000));
+        const shift = this.isMulticart ? 4 : 5;
+        const lowMask = this.isMulticart ? 0x0F : 0x1F;
         let bank = 0;
         let romAddress;
 
         if (address < 0x4000) {
-            bank = this.mode === 1 ? ((this.secondaryBank << 5) % totalBanks) : 0;
+            bank = this.mode === 1 ? ((this.secondaryBank << shift) % totalBanks) : 0;
             romAddress = (bank * 0x4000) + address;
-        } else {
-            bank = ((this.secondaryBank << 5) | this.romBankLow) % totalBanks;
+        }
+        else {
+            bank = ((this.secondaryBank << shift) | (this.romBankLow & lowMask)) % totalBanks;
             romAddress = (bank * 0x4000) + (address - 0x4000);
         }
 
@@ -211,7 +252,9 @@ class MBC1 extends MBC {
         if (!this.ramEnabled || this.ram.length === 0) {
             return 0xFF;
         }
+
         const ramAddress = ((this.ramBank * 0x2000) + (address - 0xA000)) % this.ram.length;
+
         return this.ram[ramAddress];
     }
 
@@ -219,6 +262,7 @@ class MBC1 extends MBC {
         if (!this.ramEnabled || this.ram.length === 0) {
             return;
         }
+
         const ramAddress = ((this.ramBank * 0x2000) + (address - 0xA000)) % this.ram.length;
         this.ram[ramAddress] = value;
         this._scheduleSave();
@@ -236,15 +280,97 @@ class MBC1 extends MBC {
     }
 
     LoadState(state) {
+        if (!state)
+            return;
+
+        this._cancelPendingSave();
+
+        if (state.ram && this.ram) {
+            this.ram.set(state.ram.subarray(0, this.ram.length));
+        }
+
+        this.romBankLow = state.romBankLow ?? 1;
+        this.secondaryBank = state.secondaryBank ?? 0;
+        this.ramEnabled = Boolean(state.ramEnabled);
+        this.mode = state.mode ?? 0;
+    }
+}
+
+class MBC2 extends MBC {
+    constructor(cpu, romData, options = {}) {
+        const type = romData[0x0147];
+        super(cpu, romData, { hasBattery: options.hasBattery ?? (type === 0x06) });
+
+        // Built-in 512 x 4-bit RAM (stored in lower nibble of each byte)
+        this.ram = new Uint8Array(512);
+        this.romBank = 1;
+        this.ramEnabled = false;
+
+        this.LoadSRAM();
+    }
+
+    HandleWrite(address, value) {
+        if (address < 0x4000) {
+            // Bit 8 selects between RAM enable (0) and ROM bank select (1)
+            if ((address & 0x0100) === 0) {
+                this.ramEnabled = (value & 0x0F) === 0x0A;
+            }
+            else {
+                const bank = value & 0x0F;
+                this.romBank = bank === 0 ? 1 : bank;
+            }
+        }
+    }
+
+    ReadRom(address) {
+        if (address < 0x4000) {
+            return this.rom[address];
+        }
+
+        const totalBanks = Math.max(1, Math.floor(this.rom.length / 0x4000));
+        const bank = this.romBank % totalBanks;
+        const romAddress = (bank * 0x4000) + (address - 0x4000);
+
+        return this.rom[romAddress % this.rom.length];
+    }
+
+    ReadRam(address) {
+        if (!this.ramEnabled) {
+            return 0xFF;
+        }
+
+        const idx = (address - 0xA000) & 0x01FF;
+
+        return 0xF0 | (this.ram[idx] & 0x0F);
+    }
+
+    WriteRam(address, value) {
+        if (!this.ramEnabled) {
+            return;
+        }
+
+        const idx = (address - 0xA000) & 0x01FF;
+        this.ram[idx] = value & 0x0F;
+        this._scheduleSave();
+    }
+
+    GetState() {
+        return {
+            type: 'MBC2',
+            ram: new Uint8Array(this.ram),
+            romBank: this.romBank,
+            ramEnabled: this.ramEnabled
+        };
+    }
+
+    LoadState(state) {
         if (!state) return;
         this._cancelPendingSave();
         if (state.ram && this.ram) {
             this.ram.set(state.ram.subarray(0, this.ram.length));
         }
-        this.romBankLow = state.romBankLow ?? 1;
-        this.secondaryBank = state.secondaryBank ?? 0;
+        this.romBank = state.romBank ?? 1;
         this.ramEnabled = Boolean(state.ramEnabled);
-        this.mode = state.mode ?? 0;
     }
 }
 

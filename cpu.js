@@ -584,6 +584,9 @@ class GameBoyCPU {
         if (mbcType >= 0x01 && mbcType <= 0x03) {
             this.MBC = new MBC1(this, romData);
         }
+        else if (mbcType === 0x05 || mbcType === 0x06) {
+            this.MBC = new MBC2(this, romData);
+        }
         else if (mbcType === 0x0F || mbcType === 0x10 || (mbcType >= 0x11 && mbcType <= 0x13)) {
             this.MBC = new MBC3(this, romData);
         }

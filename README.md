@@ -18,7 +18,7 @@ Test it on https://maxi-jp.github.io/watboy.js/
     *   Bipolar channel balancing, `NR50`/`NR51` volume & panning mix, accurate Ch3 wave pitch, and T-cycle Ch4 noise timing.
 *   **Cartridge Support:**
     *   ROM-only cartridges.
-    *   MBC1, MBC3 (with RTC latching & persistence), and MBC5 cartridges.
+    *   MBC1 (including MBC1M multicarts), MBC2 (512×4-bit RAM), MBC3 (with RTC latching & persistence), and MBC5 cartridges.
     *   Battery-backed SRAM persistence via `localStorage` plus `.sav` download/upload in the UI.
 *   **Save States, Rewind & Fast Forward:**
     *   Full console snapshots (CPU, MBC/RTC, Timer, PPU, APU, Joypad) saved to `localStorage` or downloaded/uploaded as `.state` files with ROM identity verification.
@@ -69,13 +69,13 @@ node run_tests.js all      # All suites
 | `oam_bug.gb` | TIMEOUT | Prints result to screen/VRAM; strict OAM quirks |
 | `dmg_sound.gb` | TIMEOUT | Prints result to screen/VRAM |
 
-### Mooneye MBC (`21 / 28` passing)
+### Mooneye MBC (`28 / 28` passing)
 
 | Mapper | Result | Notes |
 | --- | --- | --- |
 | MBC5 | **8 / 8** PASS | All sizes (`512kb`–`64Mb`) |
-| MBC1 | **12 / 13** PASS | Only `multicart_rom_8Mb.gb` (MBC1M) times out |
-| MBC2 | **1 / 7** PASS | Only `bits_unused.gb` passes; MBC2 is not implemented yet |
+| MBC1 | **13 / 13** PASS | All sizes, RAM wrapping, and MBC1M multicart |
+| MBC2 | **7 / 7** PASS | Built-in 512×4-bit RAM, bit-8 register select, all sizes |
 
 ### Mooneye Acceptance (`16 / 66` passing)
 
@@ -94,7 +94,8 @@ Most remaining acceptance tests (e.g. `*_timing.gb`, `ppu/*`, `timer/*`, `oam_dm
 
 -   [ ] Better audio support (AudioWorklet, ring buffer, bipolar balance, Ch3 pitch, NR51 panning, and Ch4 timing done; further accuracy/stereo output remaining).
 -   [ ] M-cycle accurate memory/timer/PPU timing (for Blargg `mem_timing.gb` and more Mooneye acceptance tests).
--   [ ] OAM DMA stall/bus restrictions and `MBC2` / `MBC1M` multicart support.
+-   [ ] OAM DMA stall/bus restrictions.
+-   [x] `MBC2` and `MBC1M` multicart support.
 -   [x] Gamepad input mapping (via [spark.js](https://github.com/maxi-jp/HTML5_Engine)'s input system).
 -   [x] Support for more advanced Memory Bank Controllers (MBC3, MBC5).
 -   [x] Save data (SRAM) persistence (`.sav` download/upload + `localStorage`).
