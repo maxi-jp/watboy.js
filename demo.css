@@ -5,391 +5,1203 @@
 }
 
 body {
-    background: linear-gradient(135deg, #2c3e50, #3498db);
-    font-family: 'Press Start 2P', sans-serif;
+    background: radial-gradient(circle at top, #283044, #141720 70%);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     display: flex;
     justify-content: center;
     align-items: center;
     min-height: 100vh;
-    margin: 0;
-    color: #fff;
-    padding: 20px;
+    color: #e6e9f0;
+    padding: 24px 16px;
 }
 
-.container {
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    border: 0;
+}
+
+.page {
     display: flex;
-    gap: 40px;
+    flex-wrap: wrap;
+    justify-content: center;
     align-items: flex-start;
+    gap: 32px;
+}
+
+/* ============================================================
+   1:1 DMG-01 Shell Scale Wrapper
+   Base canvas: 160 x 144 px (1 px ≈ 0.295 mm on real DMG-01)
+   Base shell:  304 x 500 px (90 x 148 mm)
+   ============================================================ */
+.gameboy-scaler {
+    --gb-scale: 1.5;
+    width: calc(304px * var(--gb-scale));
+    height: calc(500px * var(--gb-scale));
+    position: relative;
+    flex-shrink: 0;
 }
 
 .gameboy-container {
-    width: 442px;
-    height: 728px;
-    background: linear-gradient(145deg, #f2f4f6, #dddbe1);
-    border-radius: 12px 12px 92px 12px;
-    padding: 30px;
-    box-shadow: 
-        inset -3px -3px 8px rgba(0,0,0,0.15),
-        inset 3px 3px 8px rgba(255,255,255,0.9),
-        0 15px 35px rgba(0,0,0,0.4),
-        0 5px 15px rgba(0,0,0,0.2);
-    position: relative;
-    border: 2px solid #b8b8b8;
+    --shell-a: #e0dfe2;
+    --shell-b: #cfced2;
+    --shell-c: #c1bfc6;
+    --shell-border: #aba9b0;
+    --bezel-a: #868494;
+    --bezel-b: #706e7e;
+    --dish-a: #c5c3ca;
+    --dish-b: #d8d7dc;
+    --dish-c: #e6e5ea;
+    --cradle-a: #b8b6be;
+    --cradle-b: #dcdbe0;
+    --label-color: #2f388c;
+    --stripe-top: #8a2c53;
+    --stripe-bot: #2c316e;
+    --btn-a: #be3874;
+    --btn-b: #901f53;
+    --btn-c: #6e143e;
+    --btn-border: #541030;
+    --pill-a: #86848d;
+    --pill-b: #5d5b63;
+    --pill-border: #44424a;
+    --slot-bg: linear-gradient(90deg, #525057 0%, #8e8c94 60%, #b5b3bb 100%);
+    --groove-dark: rgba(0, 0, 0, 0.18);
+    --groove-light: rgba(255, 255, 255, 0.65);
+
+    width: 304px;
+    height: 500px;
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform: scale(var(--gb-scale));
+    transform-origin: top left;
+
+    background: linear-gradient(160deg, var(--shell-a) 0%, var(--shell-b) 55%, var(--shell-c) 100%);
+    border-radius: 10px 10px 56px 10px;
+    border: 1px solid var(--shell-border);
+    box-shadow:
+        inset 2px 2px 4px rgba(255, 255, 255, 0.55),
+        inset -3px -4px 6px rgba(0, 0, 0, 0.2),
+        0 20px 40px rgba(0, 0, 0, 0.48),
+        0 4px 10px rgba(0, 0, 0, 0.3);
+    overflow: hidden;
+    user-select: none;
+    transition: background 0.2s ease, border-color 0.2s ease;
 }
 
+/* "Play It Loud!" DMG-01 Color Editions */
+.gameboy-container[data-shell="red"] {
+    --shell-a: #df3a3a; --shell-b: #c92626; --shell-c: #a81c1c; --shell-border: #8b1616;
+    --bezel-a: #2c2e35; --bezel-b: #1b1c22;
+    --dish-a: #ab2020; --dish-b: #c92626; --dish-c: #de4343;
+    --cradle-a: #a41d1d; --cradle-b: #d63a3a;
+    --label-color: #f3f0ec;
+    --btn-a: #3b3e48; --btn-b: #23252c; --btn-c: #14151a; --btn-border: #0e0f12;
+    --pill-a: #464852; --pill-b: #26272e; --pill-border: #16171c;
+    --slot-bg: linear-gradient(90deg, #520d0d 0%, #8a1919 65%, #b82d2d 100%);
+    --groove-light: rgba(255, 190, 190, 0.32);
+}
+
+.gameboy-container[data-shell="yellow"] {
+    --shell-a: #f3d640; --shell-b: #e2be22; --shell-c: #c9a416; --shell-border: #a88710;
+    --bezel-a: #2c2e35; --bezel-b: #1b1c22;
+    --dish-a: #c3a118; --dish-b: #e2be22; --dish-c: #f5db55;
+    --cradle-a: #bc9a16; --cradle-b: #f0d242;
+    --label-color: #202330;
+    --btn-a: #3b3e48; --btn-b: #23252c; --btn-c: #14151a; --btn-border: #0e0f12;
+    --pill-a: #464852; --pill-b: #26272e; --pill-border: #16171c;
+    --slot-bg: linear-gradient(90deg, #5e4b08 0%, #9b7e12 65%, #ccaa25 100%);
+    --groove-light: rgba(255, 248, 195, 0.5);
+}
+
+.gameboy-container[data-shell="green"] {
+    --shell-a: #3db35c; --shell-b: #2b9448; --shell-c: #207637; --shell-border: #175d2b;
+    --bezel-a: #2c2e35; --bezel-b: #1b1c22;
+    --dish-a: #217639; --dish-b: #2b9448; --dish-c: #43b864;
+    --cradle-a: #1e6e34; --cradle-b: #3cb05d;
+    --label-color: #eef5ef;
+    --btn-a: #3b3e48; --btn-b: #23252c; --btn-c: #14151a; --btn-border: #0e0f12;
+    --pill-a: #464852; --pill-b: #26272e; --pill-border: #16171c;
+    --slot-bg: linear-gradient(90deg, #0d3a1a 0%, #1c6632 65%, #2f8c49 100%);
+    --groove-light: rgba(180, 255, 200, 0.28);
+}
+
+.gameboy-container[data-shell="blue"] {
+    --shell-a: #3d7ae0; --shell-b: #2860be; --shell-c: #1d4a96; --shell-border: #163a78;
+    --bezel-a: #2c2e35; --bezel-b: #1b1c22;
+    --dish-a: #1f4f9e; --dish-b: #2860be; --dish-c: #4381e5;
+    --cradle-a: #1c478f; --cradle-b: #3d77d9;
+    --label-color: #eef2fc;
+    --btn-a: #3b3e48; --btn-b: #23252c; --btn-c: #14151a; --btn-border: #0e0f12;
+    --pill-a: #464852; --pill-b: #26272e; --pill-border: #16171c;
+    --slot-bg: linear-gradient(90deg, #0b2452 0%, #173f82 65%, #2a5fb3 100%);
+    --groove-light: rgba(190, 215, 255, 0.3);
+}
+
+.gameboy-container[data-shell="black"] {
+    --shell-a: #3a3d47; --shell-b: #2a2c34; --shell-c: #1f2026; --shell-border: #15161b;
+    --bezel-a: #1e2026; --bezel-b: #131418;
+    --dish-a: #1e2026; --dish-b: #2a2c34; --dish-c: #3a3d47;
+    --cradle-a: #1c1d23; --cradle-b: #343742;
+    --label-color: #e4e6ed;
+    --btn-a: #4b4e5a; --btn-b: #2e3038; --btn-c: #1b1c22; --btn-border: #111216;
+    --pill-a: #535663; --pill-b: #33353e; --pill-border: #1c1d24;
+    --slot-bg: linear-gradient(90deg, #0b0c10 0%, #1f2128 65%, #373a45 100%);
+    --groove-dark: rgba(0, 0, 0, 0.55);
+    --groove-light: rgba(255, 255, 255, 0.14);
+}
+
+.gameboy-container[data-shell="white"] {
+    --shell-a: #f8f8f5; --shell-b: #ebebe6; --shell-c: #deded8; --shell-border: #c6c6be;
+    --bezel-a: #2c2e35; --bezel-b: #1b1c22;
+    --dish-a: #d8d8d2; --dish-b: #ebebeb; --dish-c: #ffffff;
+    --cradle-a: #d4d4ce; --cradle-b: #f7f7f4;
+    --label-color: #202330;
+    --btn-a: #3b3e48; --btn-b: #23252c; --btn-c: #14151a; --btn-border: #0e0f12;
+    --pill-a: #464852; --pill-b: #26272e; --pill-border: #16171c;
+    --slot-bg: linear-gradient(90deg, #7f7f79 0%, #b5b5ae 60%, #d8d8d1 100%);
+}
+
+/* Internal PCB layer (shown only on Clear edition) */
+.clear-internals {
+    display: none;
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+}
+
+.clear-internals svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.gameboy-container > :not(.clear-internals) {
+    z-index: 1;
+}
+
+.gameboy-container[data-shell="clear"] {
+    --shell-a: rgba(235, 239, 244, 0.34);
+    --shell-b: rgba(208, 214, 222, 0.24);
+    --shell-c: rgba(178, 186, 198, 0.3);
+    --shell-border: rgba(225, 232, 240, 0.72);
+    --bezel-a: #3b4250;
+    --bezel-b: #2c323e;
+    --dish-a: rgba(196, 226, 216, 0.92);
+    --dish-b: rgba(214, 236, 228, 0.9);
+    --dish-c: rgba(232, 245, 240, 0.94);
+    --cradle-a: rgba(225, 228, 220, 0.9);
+    --cradle-b: rgba(245, 246, 242, 0.94);
+    --label-color: #d83a8c;
+    --stripe-top: #c2357b;
+    --stripe-bot: #37439c;
+    --btn-a: #3a404f;
+    --btn-b: #242833;
+    --btn-c: #151820;
+    --btn-border: #0f1116;
+    --pill-a: #6f7480;
+    --pill-b: #494d58;
+    --pill-border: #2c3038;
+    --slot-bg: linear-gradient(90deg, rgba(24, 28, 34, 0.85) 0%, rgba(110, 118, 128, 0.52) 60%, rgba(220, 226, 235, 0.45) 100%);
+    --groove-dark: rgba(0, 0, 0, 0.22);
+    --groove-light: rgba(255, 255, 255, 0.72);
+    backdrop-filter: blur(4px);
+    box-shadow:
+        inset 3px 3px 6px rgba(255, 255, 255, 0.7),
+        inset -3px -4px 8px rgba(0, 0, 0, 0.22),
+        0 20px 40px rgba(0, 0, 0, 0.48),
+        0 4px 10px rgba(0, 0, 0, 0.3);
+}
+
+.gameboy-container[data-shell="clear"] .clear-internals {
+    display: block;
+}
+
+.gameboy-container[data-shell="clear"] .pill-well {
+    background: rgba(225, 232, 238, 0.42);
+    box-shadow:
+        inset 1px 1px 2px rgba(0, 0, 0, 0.35),
+        0 0 0 1px rgba(255, 255, 255, 0.45);
+}
+
+.gameboy-container[data-shell="clear"] .d-pad-dish {
+    box-shadow:
+        inset 2px 2px 4px rgba(0, 0, 0, 0.14),
+        0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+.gameboy-container[data-shell="clear"] .ab-cradle {
+    box-shadow:
+        inset 1px 1px 2px rgba(0, 0, 0, 0.18),
+        0 1px 3px rgba(0, 0, 0, 0.28);
+}
+
+.gameboy-container[data-shell="clear"] .logo,
+.gameboy-container[data-shell="clear"] .ab-label,
+.gameboy-container[data-shell="clear"] .pill-label {
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+/* Special metallic & transparent editions (Silver, Gold, Atomic Purple) */
+.gameboy-container[data-shell="silver"] {
+    --shell-a: #f0f2f6; --shell-b: #c8cdd6; --shell-c: #9ea5b1; --shell-border: #868d99;
+    --bezel-a: #343740; --bezel-b: #1e2026;
+    --dish-a: #aeb4be; --dish-b: #cfd4dc; --dish-c: #eaecf0;
+    --cradle-a: #a8aeb8; --cradle-b: #dfe2e8;
+    --label-color: #2c3140;
+    --btn-a: #3c3f4a; --btn-b: #24262e; --btn-c: #15161b; --btn-border: #0e0f12;
+    --pill-a: #4f525d; --pill-b: #2e3038; --pill-border: #181a1f;
+    --slot-bg: linear-gradient(90deg, #4b5059 0%, #8a909c 60%, #c8cdd6 100%);
+}
+
+.gameboy-container[data-shell="gold"] {
+    --shell-a: #f6e08b; --shell-b: #d6b24c; --shell-c: #a88326; --shell-border: #8c6a1b;
+    --bezel-a: #2c2e35; --bezel-b: #17181d;
+    --dish-a: #b89331; --dish-b: #d8b550; --dish-c: #f2da83;
+    --cradle-a: #ad892c; --cradle-b: #edd174;
+    --label-color: #2b2210;
+    --btn-a: #3b3e48; --btn-b: #23252c; --btn-c: #14151a; --btn-border: #0e0f12;
+    --pill-a: #464852; --pill-b: #26272e; --pill-border: #16171c;
+    --slot-bg: linear-gradient(90deg, #543e0c 0%, #99741f 60%, #d4b04c 100%);
+    --groove-light: rgba(255, 245, 200, 0.55);
+}
+
+.gameboy-container[data-shell="atomic-purple"] {
+    --shell-a: rgba(162, 114, 214, 0.62);
+    --shell-b: rgba(110, 62, 168, 0.56);
+    --shell-c: rgba(74, 38, 122, 0.66);
+    --shell-border: rgba(182, 138, 228, 0.68);
+    --bezel-a: #2e2a3b;
+    --bezel-b: #1c1926;
+    --dish-a: rgba(132, 86, 186, 0.55);
+    --dish-b: rgba(164, 120, 214, 0.48);
+    --dish-c: rgba(196, 158, 238, 0.52);
+    --cradle-a: rgba(124, 78, 178, 0.5);
+    --cradle-b: rgba(188, 148, 232, 0.48);
+    --label-color: #f0e6ff;
+    --stripe-top: #b83a86;
+    --stripe-bot: #4750b8;
+    --btn-a: #3b3e4a; --btn-b: #22242c; --btn-c: #13141a; --btn-border: #0e0f12;
+    --pill-a: #5e5a6b; --pill-b: #3b3846; --pill-border: #201e28;
+    --slot-bg: linear-gradient(90deg, rgba(22, 14, 36, 0.85) 0%, rgba(92, 62, 132, 0.55) 60%, rgba(176, 138, 222, 0.45) 100%);
+    --groove-dark: rgba(20, 8, 40, 0.35);
+    --groove-light: rgba(225, 198, 255, 0.42);
+    backdrop-filter: blur(4px);
+    box-shadow:
+        inset 3px 3px 6px rgba(235, 212, 255, 0.48),
+        inset -3px -4px 8px rgba(20, 8, 40, 0.36),
+        0 20px 40px rgba(0, 0, 0, 0.52),
+        0 4px 10px rgba(0, 0, 0, 0.32);
+}
+
+.gameboy-container[data-shell="atomic-purple"] .clear-internals {
+    display: block;
+    opacity: 0.62;
+    filter: hue-rotate(15deg) saturate(0.85);
+}
+
+.gameboy-container[data-shell="atomic-purple"] .logo,
+.gameboy-container[data-shell="atomic-purple"] .ab-label,
+.gameboy-container[data-shell="atomic-purple"] .pill-label {
+    text-shadow: 0 1px 2px rgba(18, 6, 36, 0.65);
+}
+
+/* Top recessed shell grooves */
+.top-groove {
+    position: absolute;
+    top: 19px;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: linear-gradient(180deg, var(--groove-dark), var(--groove-light));
+}
+
+.top-groove-left,
+.top-groove-right {
+    position: absolute;
+    top: 0;
+    width: 2px;
+    height: 20px;
+    background: linear-gradient(90deg, var(--groove-dark), var(--groove-light));
+}
+
+.top-groove-left { left: 20px; }
+.top-groove-right { right: 20px; }
+
+.power-switch-label {
+    position: absolute;
+    top: 5px;
+    left: 34px;
+    padding: 1px 6px;
+    border-radius: 6px;
+    font-size: 6px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: rgba(80, 78, 86, 0.55);
+    background: rgba(0, 0, 0, 0.05);
+    box-shadow:
+        inset 0 1px 1px rgba(0, 0, 0, 0.12),
+        0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+/* Screen bezel */
 .screen-area {
-    background: linear-gradient(145deg, #9792a7, #938da4);
-    border-radius: 10px 10px 60px 10px;
-    padding: 25px 20px;
-    box-shadow: inset 0 0 4px rgba(0, 0, 0, 0.8), inset 0 0 9px rgba(0, 0, 0, 0.4), 0 2px 8px rgba(0, 0, 0, 0.3);
-    margin-bottom: 4px;
-    position: relative;
+    position: absolute;
+    top: 38px;
+    left: 24px;
+    width: 256px;
+    height: 198px;
+    background: linear-gradient(155deg, var(--bezel-a), var(--bezel-b));
+    border-radius: 8px 8px 34px 8px;
+    padding: 9px 12px 14px 12px;
+    box-shadow:
+        inset 1px 1px 2px rgba(255, 255, 255, 0.25),
+        inset -1px -1px 3px rgba(0, 0, 0, 0.35),
+        0 1px 2px rgba(255, 255, 255, 0.55);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
 }
 
-.powerled {
-    position: absolute;
-    top: 45%;
-    left: 10px;
-    font-family: Arial, sans-serif;
-    font-size: 10px;
-}
-
-.powerled::after {
-    content: '';
-    position: absolute;
-    top: -16px;
-    left: 10px;
-    width: 10px;
+.bezel-header {
+    display: flex;
+    align-items: center;
+    gap: 5px;
     height: 10px;
-    background: #ff4444;
+}
+
+.bezel-stripes {
+    height: 6px;
+    flex: 1;
+    border-top: 2px solid #8a2c53;
+    border-bottom: 2px solid #2c316e;
+}
+
+.bezel-stripes.left {
+    flex: 0.8;
+}
+
+.bezel-stripes.right {
+    flex: 0.45;
+}
+
+.bezel-text {
+    font-size: 6px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    color: rgba(235, 235, 242, 0.78);
+    white-space: nowrap;
+}
+
+.screen-body {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 1;
+}
+
+.battery-indicator {
+    position: absolute;
+    left: -4px;
+    top: 44px;
+    width: 34px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+}
+
+.power-led {
+    width: 7px;
+    height: 7px;
     border-radius: 50%;
-    box-shadow: 0 0 8px #ff4444, inset 0 1px 1px rgba(255, 255, 255, 0.3);
+    background: #4b2327;
+    box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.6);
+    transition: background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.power-led.on {
+    background: #ff2b2b;
+    box-shadow:
+        0 0 6px rgba(255, 43, 43, 0.9),
+        inset 0 1px 1px rgba(255, 200, 200, 0.7);
+}
+
+.battery-label {
+    font-size: 5px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: rgba(235, 235, 242, 0.72);
+}
+
+.lcd-recess {
+    padding: 3px;
+    background: #555460;
+    border-radius: 2px;
+    box-shadow:
+        inset 1px 1px 3px rgba(0, 0, 0, 0.65),
+        0 1px 0 rgba(255, 255, 255, 0.16);
 }
 
 #myCanvas {
-    background: linear-gradient(145deg, #9bbc0f, #8bac0f);
+    width: 160px;
+    height: 144px;
     display: block;
-    margin: 0 auto;
+    background: #8b956d;
     image-rendering: pixelated;
-    border: 1px solid #4a5f07;
-    box-shadow: 
-        0 0 20px rgba(155, 188, 15, 0.3),
-        inset 0 0 10px rgba(0,0,0,0.1);
-    border-radius: 2px;
+    image-rendering: crisp-edges;
 }
 
-/* Canvas Scaling */
-.scale-2 {
-    width: 320px;
-}
-
+/* Wordmark below bezel */
 .logo {
-    position: relative;
-    font-family: 'Arial Black', Arial, sans-serif;
-    font-size: 16px;
-    text-align: left;
-    margin-bottom: 30px;
-    color: #3e42a3;
+    position: absolute;
+    top: 244px;
+    left: 26px;
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+    color: var(--label-color);
+    font-family: Arial, Helvetica, sans-serif;
 }
 
-.logo span {
-    font-size: 20px;
-    transform: skew(-8deg);
-    letter-spacing: 1px;
+.logo-brand {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
 }
-.logo span::after {
+
+.logo-title {
+    font-size: 15px;
+    font-weight: 900;
+    font-style: italic;
+    letter-spacing: 0.02em;
+}
+
+.logo-title::after {
     content: '™';
-    font-size: 16px;
-    position: absolute;
-    bottom: -4px;
+    font-size: 6px;
+    font-style: normal;
+    vertical-align: baseline;
+    margin-left: 1px;
 }
 
-.controls {
-    width: calc(100% - 60px);
+/* D-Pad */
+.d-pad-dish {
     position: absolute;
-    bottom: 164px;
-}
-
-.d-pad {
-    width: 132px;
-    height: 132px;
-    position: relative;
-    left: -4px;
-    background: linear-gradient(315deg, #f2f3f6, #bfb7bf);
+    top: 296px;
+    left: 20px;
+    width: 92px;
+    height: 92px;
     border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, var(--dish-a), var(--dish-b) 65%, var(--dish-c));
+    box-shadow:
+        inset 2px 2px 5px rgba(0, 0, 0, 0.1),
+        inset -2px -2px 4px rgba(255, 255, 255, 0.6);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.d-pad-well {
+    position: relative;
+    width: 80px;
+    height: 80px;
+    perspective: 220px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
 }
 
 .d-pad-hole {
     position: absolute;
-    border-radius: 5px;
-    background-color: #060406;
-}
-
-.d-pad-hole.horizontal {
-    width: 40px;
-    height: 110px;
-    left: 45.5px;
-    top: 10.5px;
+    background: #0e0f14;
+    border-radius: 4px;
+    box-shadow: inset 1px 1px 3px rgba(0, 0, 0, 0.9);
 }
 
 .d-pad-hole.vertical {
-    width: 110px;
-    height: 40px;
-    left: 12.5px;
-    top: 44.5px;
+    width: 28px;
+    height: 80px;
+    left: 26px;
+    top: 0;
 }
 
-.d-pad::before, .d-pad::after {
-    content: '';
+.d-pad-hole.horizontal {
+    width: 80px;
+    height: 28px;
+    left: 0;
+    top: 26px;
+}
+
+.d-pad-cross {
+    position: relative;
+    width: 76px;
+    height: 76px;
+    transform-style: preserve-3d;
+    transition: transform 0.06s ease;
+}
+
+.d-pad-cross.tilt-up    { transform: rotateX(14deg); }
+.d-pad-cross.tilt-down  { transform: rotateX(-14deg); }
+.d-pad-cross.tilt-left  { transform: rotateY(-14deg); }
+.d-pad-cross.tilt-right { transform: rotateY(14deg); }
+
+.d-pad-arm {
     position: absolute;
-    background: linear-gradient(145deg, #4a4a4a, #3a3a3a);
-    box-shadow: 
-        0 2px 4px rgba(0,0,0,0.3),
-        inset 0 1px 1px rgba(255,255,255,0.2);
+    background: linear-gradient(155deg, #2b2d36, #171920);
     border-radius: 3px;
+    box-shadow:
+        0 2px 3px rgba(0, 0, 0, 0.55),
+        inset 1px 1px 1px rgba(255, 255, 255, 0.15);
 }
 
-.d-pad-direction {
+.d-pad-arm.vertical {
+    width: 24px;
+    height: 76px;
+    left: 26px;
+    top: 0;
+}
+
+.d-pad-arm.horizontal {
+    width: 76px;
+    height: 24px;
+    left: 0;
+    top: 26px;
+}
+
+.d-pad-center {
     position: absolute;
-    width: 32px;
-    height: 34px;
-    background-color: #191a24;
+    left: 29px;
+    top: 29px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 60% 65%, #2a2c35, #12141a);
+    pointer-events: none;
 }
 
-.d-pad-direction.top {
-    left: 49px;
-    top: 16px;
-    border-radius: 4px 4px 0 0;
+.d-pad-hit {
+    position: absolute;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    z-index: 2;
 }
 
-.d-pad-direction.bottom {
-    left: 49px;
-    top: 82px;
-    border-radius: 0 0 4px 4px;
-}
+.d-pad-hit.up    { left: 26px; top: 0;    width: 24px; height: 26px; }
+.d-pad-hit.down  { left: 26px; top: 50px; width: 24px; height: 26px; }
+.d-pad-hit.left  { left: 0;    top: 26px; width: 26px; height: 24px; }
+.d-pad-hit.right { left: 50px; top: 26px; width: 26px; height: 24px; }
 
-.d-pad-direction.left {
-    left: 16px;
-    top: 49px;
-    border-radius: 4px 0 0 4px;
-    width: 34px;
-    height: 32px;
-}
-
-.d-pad-direction.right {
-    left: 82px;
-    top: 49px;
-    border-radius: 0 4px 4px 0;
-    width: 35px;
-    height: 32px;
-}
-
-.d-pad-direction.center {
-    left: 49px;
-    top: 49px;
-    width: 34px;
-    height: 34px;
-}
-
-.d-pad-direction.center::before {
+.d-pad-hit::after {
     content: '';
     position: absolute;
-    width: 20px;
-    height: 20px;
-    border-radius: 50%;
-    background: linear-gradient(145deg, #4a4a4a, #3a3a3a);
-    
+    width: 0;
+    height: 0;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    opacity: 0.4;
 }
 
-.ab-buttons {
-    display: flex;
-    gap: 26px;
+.d-pad-hit.up::after    { border-left: 4px solid transparent; border-right: 4px solid transparent; border-bottom: 5px solid #5a5d6c; }
+.d-pad-hit.down::after  { border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 5px solid #5a5d6c; }
+.d-pad-hit.left::after  { border-top: 4px solid transparent; border-bottom: 4px solid transparent; border-right: 5px solid #5a5d6c; }
+.d-pad-hit.right::after { border-top: 4px solid transparent; border-bottom: 4px solid transparent; border-left: 5px solid #5a5d6c; }
+
+/* A / B Buttons */
+.ab-cradle {
     position: absolute;
-    right: -12px;
-    top: 23px;
-    background: linear-gradient(0deg, #f2f3f6, #bfb7bf);
-    padding: 8px;
-    border-radius: 60px;
+    top: 306px;
+    right: 16px;
+    display: flex;
+    gap: 16px;
+    padding: 7px 9px;
+    border-radius: 36px;
+    background: linear-gradient(160deg, var(--cradle-a), var(--cradle-b));
+    box-shadow:
+        inset 1px 1px 3px rgba(0, 0, 0, 0.16),
+        inset -1px -1px 2px rgba(255, 255, 255, 0.65);
     transform: rotate(-25deg);
 }
 
-.button {
-    width: 54px;
-    height: 54px;
-    border-radius: 50%;
-    background: linear-gradient(145deg, #b24489, #781457);
-    border: 1.5px solid #4b0c22;
-    box-shadow: 
-        0 3px 4px rgba(0, 0, 0, 1),
-        inset 1px 2px 2px 0.5px rgba(255, 255, 255, 0.5),
-        inset 0 -2px 4px rgba(0, 0, 0, 0.2);
+.ab-slot {
+    position: relative;
     display: flex;
-    justify-content: center;
+    flex-direction: column;
     align-items: center;
-    font-family: Arial, sans-serif;
-    font-size: 14px;
+}
+
+.round-button {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 1px solid var(--btn-border);
+    background: radial-gradient(circle at 30% 28%, var(--btn-a), var(--btn-b) 60%, var(--btn-c));
+    box-shadow:
+        0 2px 3px rgba(0, 0, 0, 0.5),
+        inset 1px 1px 2px rgba(255, 255, 255, 0.35),
+        inset -1px -2px 3px rgba(0, 0, 0, 0.28);
     cursor: pointer;
-    transition: all 0.1s ease;
+    transition: transform 0.06s ease, box-shadow 0.06s ease;
 }
 
-.button:active {
-    box-shadow: 
-        0 2px 4px rgba(0,0,0,0.4),
-        inset 0 1px 2px rgba(255,255,255,0.1),
-        inset 0 -1px 2px rgba(0,0,0,0.3);
-}
-
-.button-a::after {
-    content: 'A';
-}
-
-.button-b::after {
-    content: 'B';
-}
-
-.button-a::after, .button-b::after {
-    transform: translateY(55px);
-    color: #3e42a3;
-}
-
-.start-select {
-    display: flex;
-    gap: 15px;
-    justify-content: center;
-    margin-top: 25px;
-    margin-bottom: 20px;
-}
-
-.start-select .button {
-    width: 60px;
-    height: 18px;
-    background: linear-gradient(145deg, #4a4a4a, #3a3a3a);
-    border-radius: 12px;
-    border: 1px solid #2a2a2a;
-    font-size: 8px;
-    color: #ddd;
-    font-weight: 600;
-    box-shadow: 
-        0 2px 4px rgba(0,0,0,0.3),
-        inset 0 1px 1px rgba(255,255,255,0.1);
-    text-shadow: 1px 1px 1px rgba(0,0,0,0.8);
-}
-
-.start-select .button:active {
+.round-button:active,
+.round-button.pressed {
     transform: translateY(1px);
-    box-shadow: 
-        0 1px 2px rgba(0,0,0,0.3),
-        inset 0 0.5px 1px rgba(255,255,255,0.05);
+    box-shadow:
+        0 1px 1px rgba(0, 0, 0, 0.45),
+        inset 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
+.ab-label {
+    position: absolute;
+    top: 46px;
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 9px;
+    font-weight: 800;
+    color: var(--label-color);
+    letter-spacing: 0.04em;
+}
+
+/* Select / Start */
+.start-select {
+    position: absolute;
+    top: 406px;
+    left: 96px;
+    display: flex;
+    gap: 14px;
+}
+
+.pill-slot {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    transform: rotate(-25deg);
+}
+
+.pill-well {
+    padding: 2px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.08);
+    box-shadow:
+        inset 1px 1px 2px rgba(0, 0, 0, 0.22),
+        inset -1px -1px 1px rgba(255, 255, 255, 0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.pill-button {
+    width: 36px;
+    height: 9px;
+    border-radius: 999px;
+    border: 1px solid var(--pill-border);
+    background: linear-gradient(180deg, var(--pill-a), var(--pill-b));
+    box-shadow:
+        0 2px 2px rgba(0, 0, 0, 0.45),
+        inset 0 1px 1px rgba(255, 255, 255, 0.35);
+    cursor: pointer;
+    transition: transform 0.06s ease, box-shadow 0.06s ease, background 0.06s ease;
+}
+
+.pill-button:active,
+.pill-button.pressed {
+    transform: translateY(0.5px);
+    background: linear-gradient(180deg, #626069, #4e4c54);
+    box-shadow:
+        0 0 0 rgba(0, 0, 0, 0.2),
+        inset 0 1px 2px rgba(0, 0, 0, 0.55);
+}
+
+.pill-label {
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 6px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    color: var(--label-color);
+}
+
+/* Speaker grille: 6 diagonal slots */
 .speaker {
     position: absolute;
-    bottom: 30px;
-    right: 30px;
-    width: 50px;
-    height: 35px;
-    transform: rotate(-25deg);
+    bottom: 24px;
+    right: 26px;
+    display: flex;
+    gap: 7px;
+    transform: rotate(-28deg);
 }
 
-.speaker .line {
-    width: 100%;
-    height: 2px;
-    background: linear-gradient(90deg, transparent, #999, transparent);
-    border-radius: 1px;
-    margin-bottom: 4px;
-    box-shadow: 0 1px 1px rgba(0,0,0,0.2);
+.speaker-slot {
+    width: 4px;
+    height: 44px;
+    border-radius: 999px;
+    background: var(--slot-bg);
+    box-shadow:
+        inset 1px 1px 2px rgba(0, 0, 0, 0.5),
+        1px 0 0 var(--groove-light);
 }
 
-.speaker .line:nth-child(odd) {
-    width: 80%;
-    margin-left: 10%;
+/* Bottom headphone embossing */
+.phones-label {
+    position: absolute;
+    bottom: 5px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 1px 6px;
+    border-radius: 6px;
+    font-size: 5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: rgba(80, 78, 86, 0.5);
+    background: rgba(0, 0, 0, 0.04);
+    box-shadow:
+        inset 0 1px 1px rgba(0, 0, 0, 0.1),
+        0 1px 0 rgba(255, 255, 255, 0.55);
 }
 
+/* Pocket-only elements (hidden on DMG-01) */
+.power-led-row {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+}
+
+.power-arcs,
+.pocket-bezel-logo,
+.embossed-oval,
+.speaker-dots {
+    display: none;
+}
+
+/* ============================================================
+   Game Boy Pocket (MGB-001) Skin
+   Slimmer shell (262 x 432 px) around the same 160 x 144 canvas
+   ============================================================ */
+.gameboy-scaler[data-model="pocket"] {
+    width: calc(262px * var(--gb-scale));
+    height: calc(432px * var(--gb-scale));
+}
+
+.gameboy-container[data-model="pocket"] {
+    width: 262px;
+    height: 432px;
+    border-radius: 6px 6px 38px 6px;
+}
+
+.gameboy-container[data-model="pocket"] .top-groove,
+.gameboy-container[data-model="pocket"] .top-groove-left,
+.gameboy-container[data-model="pocket"] .top-groove-right,
+.gameboy-container[data-model="pocket"] .bezel-header,
+.gameboy-container[data-model="pocket"] .logo,
+.gameboy-container[data-model="pocket"] .speaker,
+.gameboy-container[data-model="pocket"] .phones-label {
+    display: none;
+}
+
+.gameboy-container[data-model="pocket"] .power-switch-label {
+    top: 4px;
+    left: 20px;
+}
+
+.gameboy-container[data-model="pocket"] .screen-area {
+    top: 22px;
+    left: 14px;
+    width: 234px;
+    height: 196px;
+    background: linear-gradient(155deg, #1b1c22, #0d0e12);
+    border-radius: 4px 4px 28px 4px;
+    padding: 12px 10px 8px 10px;
+    box-shadow:
+        inset 1px 1px 2px rgba(255, 255, 255, 0.12),
+        inset -1px -1px 3px rgba(0, 0, 0, 0.8),
+        0 1px 2px rgba(0, 0, 0, 0.35);
+    gap: 4px;
+}
+
+.gameboy-container[data-model="pocket"] .battery-indicator {
+    left: -5px;
+    top: 28px;
+    width: 30px;
+    gap: 3px;
+}
+
+.gameboy-container[data-model="pocket"] .power-arcs {
+    display: inline;
+    font-size: 7px;
+    font-weight: 700;
+    line-height: 1;
+    color: rgba(240, 240, 248, 0.78);
+    letter-spacing: -0.5px;
+}
+
+.gameboy-container[data-model="pocket"] .lcd-recess {
+    padding: 2px;
+    background: #0a0a0d;
+}
+
+.gameboy-container[data-model="pocket"] .pocket-bezel-logo {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding-left: 10px;
+    padding-bottom: 2px;
+}
+
+.pocket-gb-text {
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 10px;
+    font-weight: 800;
+    font-style: italic;
+    letter-spacing: 0.04em;
+    color: #f0f0f5;
+}
+
+.pocket-badge {
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 7px;
+    font-weight: 700;
+    color: #14151a;
+    background: #e8e8ee;
+    padding: 1px 4px;
+    border-radius: 2px;
+    letter-spacing: 0.02em;
+}
+
+.gameboy-container[data-model="pocket"] .embossed-oval {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: absolute;
+    top: 229px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 2px 12px;
+    border-radius: 999px;
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 7px;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    color: rgba(0, 0, 0, 0.25);
+    border: 1px solid rgba(0, 0, 0, 0.14);
+    box-shadow:
+        inset 0 1px 1px rgba(0, 0, 0, 0.12),
+        0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+/* Pocket D-pad: no circular dish */
+.gameboy-container[data-model="pocket"] .d-pad-dish {
+    top: 258px;
+    left: 18px;
+    width: 82px;
+    height: 82px;
+    background: transparent;
+    box-shadow: none;
+}
+
+.gameboy-container[data-model="pocket"] .d-pad-well {
+    width: 72px;
+    height: 72px;
+}
+
+.gameboy-container[data-model="pocket"] .d-pad-hole.vertical {
+    width: 24px;
+    height: 72px;
+    left: 24px;
+}
+
+.gameboy-container[data-model="pocket"] .d-pad-hole.horizontal {
+    width: 72px;
+    height: 24px;
+    top: 24px;
+}
+
+.gameboy-container[data-model="pocket"] .d-pad-cross {
+    width: 68px;
+    height: 68px;
+}
+
+.gameboy-container[data-model="pocket"] .d-pad-arm.vertical {
+    width: 21px;
+    height: 68px;
+    left: 23.5px;
+}
+
+.gameboy-container[data-model="pocket"] .d-pad-arm.horizontal {
+    width: 68px;
+    height: 21px;
+    top: 23.5px;
+}
+
+.gameboy-container[data-model="pocket"] .d-pad-center {
+    left: 26px;
+    top: 26px;
+    width: 16px;
+    height: 16px;
+}
+
+.gameboy-container[data-model="pocket"] .d-pad-hit.up    { left: 23px; top: 0;    width: 22px; height: 24px; }
+.gameboy-container[data-model="pocket"] .d-pad-hit.down  { left: 23px; top: 44px; width: 22px; height: 24px; }
+.gameboy-container[data-model="pocket"] .d-pad-hit.left  { left: 0;    top: 23px; width: 24px; height: 22px; }
+.gameboy-container[data-model="pocket"] .d-pad-hit.right { left: 44px; top: 23px; width: 24px; height: 22px; }
+
+/* Pocket A / B: no pill cradle, directly on shell */
+.gameboy-container[data-model="pocket"] .ab-cradle {
+    top: 266px;
+    right: 16px;
+    padding: 0;
+    gap: 14px;
+    background: transparent;
+    box-shadow: none;
+    transform: rotate(-23deg);
+}
+
+.gameboy-container[data-model="pocket"] .round-button {
+    width: 31px;
+    height: 31px;
+}
+
+.gameboy-container[data-model="pocket"] .ab-label {
+    top: 38px;
+    font-size: 8px;
+}
+
+/* Pocket Select / Start: flat horizontal pills */
+.gameboy-container[data-model="pocket"] .start-select {
+    top: 364px;
+    left: 86px;
+    gap: 12px;
+}
+
+.gameboy-container[data-model="pocket"] .pill-slot {
+    transform: none;
+}
+
+.gameboy-container[data-model="pocket"] .pill-button {
+    width: 30px;
+    height: 8px;
+}
+
+.gameboy-container[data-model="pocket"] .pill-label {
+    font-size: 6px;
+}
+
+/* Pocket speaker dot grid */
+.gameboy-container[data-model="pocket"] .speaker-dots {
+    display: grid;
+    grid-template-columns: repeat(7, 4px);
+    grid-auto-rows: 4px;
+    gap: 3px;
+    position: absolute;
+    bottom: 18px;
+    right: 18px;
+}
+
+.speaker-dots .dot {
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: rgba(15, 16, 20, 0.8);
+    box-shadow:
+        inset 0 1px 1px rgba(0, 0, 0, 0.9),
+        0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.speaker-dots .dot.blank {
+    visibility: hidden;
+}
+
+/* ============================================================
+   Side Control Panel
+   ============================================================ */
 .control-panel {
-    background: linear-gradient(145deg, #2a2a2a, #1f1f1f);
-    padding: 25px;
-    border-radius: 12px;
-    box-shadow: 
-        0 8px 25px rgba(0,0,0,0.4),
-        0 3px 10px rgba(0,0,0,0.2),
-        inset 0 1px 2px rgba(255,255,255,0.05);
     width: 280px;
-    border: 1px solid #333;
+    background: #191d25;
+    border: 1px solid #2a3140;
+    border-radius: 12px;
+    padding: 18px;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
 }
 
-.control-panel h3 {
-    padding-bottom: 8px;
-    margin-bottom: 20px;
-    border-bottom: 2px solid #4a4a8a;
-    color: #6a6aba;
-    text-shadow: 1px 1px 2px rgba(0,0,0,0.8);
-    font-size: 12px;
+.panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #2a3140;
+}
+
+.panel-header h3 {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 15px;
+    color: #e6e9f0;
+}
+
+.panel-link {
+    font-size: 11px;
+    color: #5b8cff;
+    text-decoration: none;
+}
+
+.panel-link:hover {
+    text-decoration: underline;
 }
 
 .control-group {
-    margin-bottom: 25px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
 }
 
-.control-group:last-child {
-    margin-bottom: 0;
+.row-between {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
 }
 
-.control-group label {
-    display: block;
-    margin-bottom: 10px;
+.group-title {
     font-size: 10px;
-    color: #ccc;
-    text-shadow: 1px 1px 1px rgba(0,0,0,0.8);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #8b94a7;
 }
 
-.control-group h4 {
-    color: #6a6aba;
-    margin-bottom: 10px;
-    font-size: 10px;
-    text-shadow: 1px 1px 2px rgba(0,0,0,0.8);
-}
-
-.control-group select, .control-group input[type="file"] {
-    width: 100%;
-    padding: 10px;
-    background: linear-gradient(145deg, #3a3a3a, #2a2a2a);
-    border: 2px solid #4a4a4a;
+.btn-primary {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    background: #5b8cff;
     color: #fff;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 8px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: opacity 0.15s ease;
+}
+
+.btn-primary:hover {
+    opacity: 0.9;
+}
+
+.scale-buttons {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+}
+
+.shell-swatches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+}
+
+.swatch {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: 2px solid #2a3140;
+    cursor: pointer;
+    transition: transform 0.1s ease, border-color 0.1s ease, box-shadow 0.1s ease;
+}
+
+.swatch:hover {
+    transform: scale(1.1);
+}
+
+.swatch.active {
+    border-color: #ffffff;
+    box-shadow: 0 0 0 2px #5b8cff;
+}
+
+.btn-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+}
+
+.btn-chip {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 11px;
+    font-weight: 600;
+    color: #e6e9f0;
+    background: #12151c;
+    border: 1px solid #2a3140;
+    border-radius: 7px;
+    padding: 6px 8px;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.btn-chip:hover:not(:disabled):not(.disabled) {
+    border-color: #5b8cff;
+}
+
+.btn-chip.active {
+    background: #5b8cff;
+    border-color: #5b8cff;
+    color: #fff;
+}
+
+.btn-chip:disabled,
+.btn-chip.disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.status-line {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11px;
+    color: #8b94a7;
+    background: #12151c;
+    border: 1px solid #2a3140;
     border-radius: 6px;
-    font-family: 'Press Start 2P', sans-serif;
-    font-size: 8px;
-    box-shadow: 
-        inset 0 2px 4px rgba(0,0,0,0.3),
-        0 1px 2px rgba(255,255,255,0.1);
+    padding: 5px 8px;
 }
 
-.control-group #palette-select {
-    background-color: #1f1f1f;
+.control-group select {
+    width: 100%;
+    padding: 7px 10px;
+    background: #12151c;
+    border: 1px solid #2a3140;
+    color: #e6e9f0;
+    border-radius: 7px;
+    font-size: 12px;
 }
 
-.control-group ul {
+.controls-list {
     list-style: none;
-    padding: 0;
-    margin: 0;
-    font-size: 10px;
-    line-height: 1.6;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 11px;
+    color: #8b94a7;
 }
 
-.control-group li {
-    margin-bottom: 5px;
-    color: #bbb;
+.controls-list b {
+    color: #e6e9f0;
 }
 
-.control-group b {
-    color: #6a6aba;
-    font-weight: unset;
-}
-
+/* Toggle Switch */
 .toggle-switch {
     position: relative;
     display: inline-block;
-    width: 50px;
-    height: 24px;
+    width: 42px;
+    height: 22px;
 }
 
 .toggle-switch input {
@@ -401,58 +1213,30 @@ body {
 .slider {
     position: absolute;
     cursor: pointer;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: linear-gradient(145deg, #4a4a4a, #3a3a3a);
-    transition: .3s;
-    border-radius: 24px;
-    border: 2px solid #2a2a2a;
-    box-shadow: 
-        inset 0 2px 4px rgba(0,0,0,0.3),
-        0 1px 2px rgba(255,255,255,0.1);
+    inset: 0;
+    background: #12151c;
+    border: 1px solid #2a3140;
+    border-radius: 999px;
+    transition: 0.2s;
 }
 
 .slider:before {
     position: absolute;
     content: "";
-    height: 16px;
-    width: 16px;
-    left: 2px;
-    bottom: 2px;
-    background: linear-gradient(145deg, #f0f0f0, #e0e0e0);
-    transition: .3s;
+    height: 14px;
+    width: 14px;
+    left: 3px;
+    bottom: 3px;
+    background: #e6e9f0;
     border-radius: 50%;
-    box-shadow: 
-        0 2px 4px rgba(0,0,0,0.3),
-        inset 0 1px 1px rgba(255,255,255,0.8);
+    transition: 0.2s;
 }
 
 input:checked + .slider {
-    background: linear-gradient(145deg, #8b2c52, #6b1c42);
-    border-color: #4b0c22;
+    background: #5b8cff;
+    border-color: #5b8cff;
 }
 
 input:checked + .slider:before {
-    transform: translateX(22px);
-}
-
-/* Add responsiveness */
-@media (max-width: 768px) {
-    .container {
-        flex-direction: column;
-        align-items: center;
-        gap: 20px;
-    }
-    
-    .gameboy-container {
-        width: 320px;
-        height: 540px;
-        padding: 20px;
-    }
-    
-    .control-panel {
-        width: 320px;
-    }
+    transform: translateX(20px);
 }

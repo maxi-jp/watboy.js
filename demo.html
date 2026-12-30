@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>WATBOY_JS Demo</title>
+    <title>watboy.js — DMG-01 Demo</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
@@ -19,70 +19,300 @@
     <script src="input.js"></script>
 </head>
 <body>
-    <div class="container">
-        <div class="gb_wallpaper" style="    position: absolute;
-    top: 108px;
-    left: 0;
-    width: 442px;
-    height: 728px;
-    background-image: url('helper resources/gameboy_wallpaper.png');
-    background-position: -1315px -1416px;
-    z-index: 1;"></div>
-        <div class="gameboy-container">
-            <div class="screen-area">
-                <canvas id="myCanvas" width="160" height="144" class="scale-2"></canvas>
-                <div class="powerled">BATTERY</div>
-            </div>
-            <div class="logo">maxi-jp <span>WATBOY.JS</span></div>
-            <div class="controls">
-                <div class="d-pad">
-                    <div class="d-pad-hole vertical"></div>
-                    <div class="d-pad-hole horizontal"></div>
-                    <div class="d-pad-direction top"></div>
-                    <div class="d-pad-direction bottom"></div>
-                    <div class="d-pad-direction left"></div>
-                    <div class="d-pad-direction right"></div>
-                    <div class="d-pad-direction center"></div>
+    <div class="page">
+        <div class="gameboy-scaler" id="gbScaler" data-model="dmg" style="--gb-scale: 1.5;">
+            <div class="gameboy-container" id="gbShell" data-model="dmg" data-shell="classic">
+                <!-- Internal PCB visible only on the Clear ("Play It Loud!") edition -->
+                <div class="clear-internals" aria-hidden="true">
+                    <svg viewBox="0 0 304 500" width="304" height="500" xmlns="http://www.w3.org/2000/svg">
+                        <defs>
+                            <linearGradient id="pcbGrad" x1="0" y1="0" x2="1" y2="1">
+                                <stop offset="0%" stop-color="#359a4a"/>
+                                <stop offset="55%" stop-color="#227535"/>
+                                <stop offset="100%" stop-color="#175225"/>
+                            </linearGradient>
+                            <linearGradient id="ribbonGrad" x1="0" y1="0" x2="1" y2="0.4">
+                                <stop offset="0%" stop-color="#5d3b27"/>
+                                <stop offset="55%" stop-color="#3d261a"/>
+                                <stop offset="100%" stop-color="#6b452d"/>
+                            </linearGradient>
+                            <radialGradient id="speakerCone" cx="50%" cy="50%" r="50%">
+                                <stop offset="0%" stop-color="#dcdde2"/>
+                                <stop offset="28%" stop-color="#b8bcc6"/>
+                                <stop offset="32%" stop-color="#b04a3e"/>
+                                <stop offset="40%" stop-color="#c97a63"/>
+                                <stop offset="44%" stop-color="#e3e4e8"/>
+                                <stop offset="68%" stop-color="#8b8f9a"/>
+                                <stop offset="86%" stop-color="#4e525c"/>
+                                <stop offset="100%" stop-color="#292c34"/>
+                            </radialGradient>
+                        </defs>
+
+                        <!-- Main green PCB board -->
+                        <rect x="14" y="28" width="276" height="444" rx="14" fill="url(#pcbGrad)"/>
+
+                        <!-- Subtle darker interior chassis edges & silver battery bay shadow -->
+                        <rect x="14" y="380" width="58" height="92" rx="6" fill="#2c302e" opacity="0.42"/>
+                        <rect x="20" y="405" width="44" height="58" rx="4" fill="#181a1f" opacity="0.55"/>
+
+                        <!-- PCB copper traces -->
+                        <g stroke="#55bf6b" stroke-width="1.2" fill="none" opacity="0.5">
+                            <path d="M24 250 H75 L92 268 H145 V340"/>
+                            <path d="M128 280 V360 L142 374 H190"/>
+                            <path d="M135 280 V352 L148 365 H182"/>
+                            <path d="M142 280 V346 L154 358 H174"/>
+                            <path d="M168 258 H230 L248 276 V345"/>
+                            <path d="M180 264 H224 L240 280 V330"/>
+                            <path d="M26 392 H92 L106 406 V445"/>
+                            <path d="M200 375 H255"/>
+                            <path d="M116 320 V385 L128 397 H172"/>
+                            <path d="M122 320 V379 L133 390 H168"/>
+                            <path d="M264 256 V320 L276 332 V405"/>
+                            <path d="M258 262 V326 L270 338 V396"/>
+                        </g>
+
+                        <!-- Brown/amber LCD flex ribbon & epoxy chip under bezel -->
+                        <path d="M84 234 H240 V284 Q240 296 226 296 H120 Q92 296 84 274 Z" fill="url(#ribbonGrad)" opacity="0.92"/>
+                        <rect x="139" y="246" width="24" height="24" rx="5" fill="#17181d"/>
+                        <!-- Silver ribbon pins on right -->
+                        <g fill="#d0d4dc" opacity="0.88">
+                            <rect x="234" y="240" width="8" height="2.2"/>
+                            <rect x="234" y="245" width="8" height="2.2"/>
+                            <rect x="234" y="250" width="8" height="2.2"/>
+                            <rect x="234" y="255" width="8" height="2.2"/>
+                            <rect x="234" y="260" width="8" height="2.2"/>
+                            <rect x="234" y="265" width="8" height="2.2"/>
+                            <rect x="234" y="270" width="8" height="2.2"/>
+                            <rect x="234" y="275" width="8" height="2.2"/>
+                            <rect x="234" y="280" width="8" height="2.2"/>
+                        </g>
+
+                        <!-- Dark cylindrical capacitor between D-pad and A/B -->
+                        <rect x="150" y="330" width="22" height="32" rx="4" fill="#1b1e24"/>
+                        <rect x="154" y="333" width="4" height="26" rx="2" fill="#434955" opacity="0.6"/>
+
+                        <!-- Small bottom-left electrolytic capacitors -->
+                        <rect x="22" y="424" width="22" height="15" rx="3" fill="#20232b"/>
+                        <rect x="22" y="446" width="26" height="16" rx="3" fill="#252933"/>
+                        <rect x="26" y="449" width="4" height="10" rx="1" fill="#565d6b" opacity="0.5"/>
+
+                        <!-- Bottom headphone daughter PCB -->
+                        <rect x="74" y="438" width="118" height="34" rx="4" fill="#2c9244"/>
+                        <g fill="#d9dde4" stroke="#858c98" stroke-width="0.6">
+                            <circle cx="88" cy="447" r="3"/>
+                            <circle cx="102" cy="447" r="3.4"/>
+                            <circle cx="116" cy="447" r="3"/>
+                            <circle cx="132" cy="447" r="3.2"/>
+                            <circle cx="150" cy="447" r="3.2"/>
+                            <circle cx="168" cy="447" r="3.2"/>
+                            <circle cx="96" cy="462" r="2.6"/>
+                            <circle cx="162" cy="462" r="2.6"/>
+                        </g>
+                        <!-- Silver rectangular solder pads -->
+                        <rect x="118" y="454" width="14" height="10" rx="1.5" fill="#cfd4dd"/>
+                        <rect x="142" y="454" width="10" height="8" rx="1.5" fill="#cfd4dd"/>
+
+                        <!-- Round metallic speaker cone behind grille -->
+                        <circle cx="239" cy="436" r="41" fill="url(#speakerCone)" opacity="0.92"/>
+                        <circle cx="239" cy="436" r="36" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="1"/>
+                        <circle cx="239" cy="436" r="28" fill="none" stroke="rgba(0,0,0,0.25)" stroke-width="1"/>
+
+                        <!-- Brass screws & silver solder standoffs -->
+                        <g>
+                            <circle cx="116" cy="306" r="6" fill="#d8e3db" stroke="#789681" stroke-width="1"/>
+                            <circle cx="116" cy="306" r="2.8" fill="#8b6b33"/>
+                            <circle cx="204" cy="298" r="6" fill="#d8e3db" stroke="#789681" stroke-width="1"/>
+                            <circle cx="204" cy="298" r="2.8" fill="#8b6b33"/>
+                            <circle cx="276" cy="264" r="6" fill="#d8e3db" stroke="#789681" stroke-width="1"/>
+                            <circle cx="276" cy="264" r="2.8" fill="#8b6b33"/>
+                            <circle cx="276" cy="378" r="6" fill="#d8e3db" stroke="#789681" stroke-width="1"/>
+                            <circle cx="276" cy="378" r="2.8" fill="#3a6c48"/>
+                            <circle cx="68" cy="404" r="5.5" fill="#d8e3db" stroke="#789681" stroke-width="1"/>
+                            <circle cx="68" cy="404" r="2.4" fill="#8b6b33"/>
+                            <circle cx="114" cy="462" r="4.5" fill="#b89347"/>
+                            <circle cx="180" cy="462" r="4.5" fill="#b89347"/>
+                        </g>
+
+                        <!-- Diagonal translucent plastic sheen -->
+                        <path d="M-20 120 L180 -20 L250 -20 L-20 200 Z" fill="rgba(255,255,255,0.14)"/>
+                        <path d="M120 520 L320 290 L320 350 L175 520 Z" fill="rgba(255,255,255,0.09)"/>
+                    </svg>
                 </div>
-                <div class="ab-buttons">
-                    <div class="button button-b"></div>
-                    <div class="button button-a"></div>
+
+                <!-- Top shell grooves & power switch notch -->
+                <div class="top-groove"></div>
+                <div class="top-groove-left"></div>
+                <div class="top-groove-right"></div>
+                <div class="power-switch-label">OFF·ON</div>
+
+                <!-- Screen bezel -->
+                <div class="screen-area">
+                    <div class="bezel-header">
+                        <span class="bezel-stripes left"></span>
+                        <span class="bezel-text">DOT MATRIX WITH STEREO SOUND</span>
+                        <span class="bezel-stripes right"></span>
+                    </div>
+
+                    <div class="screen-body">
+                        <div class="battery-indicator">
+                            <span class="power-led-row">
+                                <span class="power-led" id="powerLed"></span>
+                                <span class="power-arcs" aria-hidden="true">)))</span>
+                            </span>
+                            <span class="battery-label" id="ledLabel">BATTERY</span>
+                        </div>
+                        <div class="lcd-recess">
+                            <!-- Exact 1:1 native Game Boy resolution (160 x 144) -->
+                            <canvas id="myCanvas" width="160" height="144"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="pocket-bezel-logo" aria-hidden="true">
+                        <span class="pocket-gb-text">WATBOY.JS</span>
+                        <span class="pocket-badge">pocket</span>
+                    </div>
                 </div>
-            </div>
-            <div class="start-select">
-                <div class="button">SELECT</div>
-                <div class="button">START</div>
-            </div>
-            <div class="speaker">
-                <div class="line"></div>
-                <div class="line"></div>
-                <div class="line"></div>
-                <div class="line"></div>
-                <div class="line"></div>
+
+                <!-- Embossed oval logo (Pocket only) -->
+                <div class="embossed-oval" aria-hidden="true">maxi-jp</div>
+
+                <!-- Branding wordmark -->
+                <div class="logo">
+                    <span class="logo-brand">maxi-jp</span>
+                    <span class="logo-title">WATBOY.JS</span>
+                </div>
+
+                <!-- D-Pad -->
+                <div class="d-pad-dish">
+                    <div class="d-pad-well">
+                        <div class="d-pad-hole vertical"></div>
+                        <div class="d-pad-hole horizontal"></div>
+                        <div class="d-pad-cross" id="dpadCross">
+                            <div class="d-pad-arm vertical"></div>
+                            <div class="d-pad-arm horizontal"></div>
+                            <div class="d-pad-center"></div>
+                            <button type="button" class="d-pad-hit up"    data-key="38" data-dir="up"    aria-label="Up"></button>
+                            <button type="button" class="d-pad-hit down"  data-key="40" data-dir="down"  aria-label="Down"></button>
+                            <button type="button" class="d-pad-hit left"  data-key="37" data-dir="left"  aria-label="Left"></button>
+                            <button type="button" class="d-pad-hit right" data-key="39" data-dir="right" aria-label="Right"></button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- A / B Buttons -->
+                <div class="ab-cradle">
+                    <div class="ab-slot">
+                        <button type="button" class="round-button button-b" data-key="90" aria-label="B"></button>
+                        <span class="ab-label">B</span>
+                    </div>
+                    <div class="ab-slot">
+                        <button type="button" class="round-button button-a" data-key="65" aria-label="A"></button>
+                        <span class="ab-label">A</span>
+                    </div>
+                </div>
+
+                <!-- Select / Start -->
+                <div class="start-select">
+                    <div class="pill-slot">
+                        <div class="pill-well">
+                            <button type="button" class="pill-button" data-key="32" aria-label="Select"></button>
+                        </div>
+                        <span class="pill-label">SELECT</span>
+                    </div>
+                    <div class="pill-slot">
+                        <div class="pill-well">
+                            <button type="button" class="pill-button" data-key="13" aria-label="Start"></button>
+                        </div>
+                        <span class="pill-label">START</span>
+                    </div>
+                </div>
+
+                <!-- Speaker grille (6 diagonal slots on DMG-01) -->
+                <div class="speaker" aria-hidden="true">
+                    <span class="speaker-slot"></span>
+                    <span class="speaker-slot"></span>
+                    <span class="speaker-slot"></span>
+                    <span class="speaker-slot"></span>
+                    <span class="speaker-slot"></span>
+                    <span class="speaker-slot"></span>
+                </div>
+
+                <!-- Speaker dot grid (Game Boy Pocket) -->
+                <div class="speaker-dots" aria-hidden="true">
+                    <span class="dot blank"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span>
+                    <span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span>
+                    <span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span>
+                    <span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span>
+                    <span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span>
+                    <span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot blank"></span>
+                    <span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot blank"></span><span class="dot blank"></span>
+                </div>
+
+                <!-- Bottom headphone jack embossing -->
+                <div class="phones-label">PHONES</div>
             </div>
         </div>
 
-        <div class="control-panel">
-            <h3>WatBoy.js Controls</h3>
-            
-            <div class="control-group">
-                <label for="fileInput">Load ROM</label>
-                <input type="file" name="fileInput" id="fileInput">
+        <!-- Side Control Panel -->
+        <aside class="control-panel">
+            <div class="panel-header">
+                <h3>watboy.js</h3>
+                <a href="index.html" class="panel-link">Test Bench →</a>
             </div>
 
             <div class="control-group">
-                <label for="palette-select">Color Palette</label>
+                <label class="group-title" for="fileInput">ROM Cartridge (.gb)</label>
+                <label class="btn-primary" for="fileInput">Load ROM</label>
+                <input type="file" name="fileInput" id="fileInput" accept=".gb,.gbc" class="visually-hidden">
+            </div>
+
+            <div class="control-group">
+                <span class="group-title">Console Model</span>
+                <div class="btn-grid" id="modelButtons">
+                    <button type="button" class="btn-chip active" data-model="dmg">DMG-01</button>
+                    <button type="button" class="btn-chip" data-model="pocket">Pocket</button>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <span class="group-title">Console Scale</span>
+                <div class="scale-buttons" id="scaleButtons">
+                    <button type="button" class="btn-chip" data-scale="1">1x</button>
+                    <button type="button" class="btn-chip active" data-scale="1.5">1.5x</button>
+                    <button type="button" class="btn-chip" data-scale="2">2x</button>
+                </div>
+            </div>
+
+                <div class="control-group">
+                    <span class="group-title">Shell Edition</span>
+                    <div class="shell-swatches" id="shellSwatches">
+                        <button type="button" class="swatch active" data-shell="classic" title="Classic Grey" style="background:#d4d3d8"></button>
+                        <button type="button" class="swatch" data-shell="red" title="Play It Loud! Red" style="background:#d12c2c"></button>
+                        <button type="button" class="swatch" data-shell="yellow" title="Play It Loud! Yellow" style="background:#e8c528"></button>
+                        <button type="button" class="swatch" data-shell="green" title="Play It Loud! Green" style="background:#2d9e4d"></button>
+                        <button type="button" class="swatch" data-shell="blue" title="Play It Loud! Blue" style="background:#2c66c3"></button>
+                        <button type="button" class="swatch" data-shell="black" title="Play It Loud! Black" style="background:#2e3038"></button>
+                        <button type="button" class="swatch" data-shell="white" title="Play It Loud! White" style="background:#f3f3f0"></button>
+                        <button type="button" class="swatch" data-shell="clear" title="Play It Loud! Clear" style="background:linear-gradient(135deg,#e4e6ec 45%,#9fa4b2 55%)"></button>
+                        <button type="button" class="swatch" data-shell="silver" title="Pocket Silver" style="background:linear-gradient(135deg,#eef0f4,#a5abb5)"></button>
+                        <button type="button" class="swatch" data-shell="gold" title="Pocket Gold" style="background:linear-gradient(135deg,#f3d97a,#b88c28)"></button>
+                        <button type="button" class="swatch" data-shell="atomic-purple" title="Atomic Purple (Clear)" style="background:linear-gradient(135deg,#a77bdb 45%,#522e80 55%)"></button>
+                    </div>
+                </div>
+
+                <div class="control-group">
+                    <label class="group-title" for="palette-select">Color Palette</label>
                 <select name="palette" id="palette-select">
                     <option value="0">Pocket</option>
-                    <option value="1">DMG-01</option>
+                    <option value="1" selected>DMG-01</option>
                     <option value="2">Poltergasm Hollow</option>
                     <option value="3">Muddysand</option>
                     <option value="4">WhishGB</option>
                 </select>
             </div>
 
-            <div class="control-group">
-                <label for="enableAudio">Audio</label>
+            <div class="control-group row-between">
+                <span class="group-title">Audio</span>
                 <label class="toggle-switch">
                     <input type="checkbox" id="enableAudio" checked>
                     <span class="slider"></span>
@@ -90,32 +320,129 @@
             </div>
 
             <div class="control-group">
-                <h4>Controls</h4>
-                <ul>
-                    <li><b>D-Pad:</b> Arrow Keys</li>
-                    <li><b>A:</b> A Key</li>
-                    <li><b>B:</b> Z Key</li>
-                    <li><b>Start:</b> Enter</li>
-                    <li><b>Select:</b> Space</li>
+                <span class="group-title">Save State</span>
+                <div class="status-line" id="demoStateStatus">no ROM loaded</div>
+                <div class="btn-grid">
+                    <button type="button" id="saveStateBtn" class="btn-chip" disabled>Save</button>
+                    <button type="button" id="loadStateBtn" class="btn-chip" disabled>Load</button>
+                    <button type="button" id="exportStateBtn" class="btn-chip" disabled>↓ .state</button>
+                    <label id="importStateLabel" class="btn-chip disabled" for="importStateInput">↑ .state</label>
+                    <input type="file" id="importStateInput" accept=".state,.json" class="visually-hidden" disabled>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <span class="group-title">Cartridge Save (.sav)</span>
+                <div class="btn-grid">
+                    <button type="button" id="exportSaveBtn" class="btn-chip" disabled>↓ .sav</button>
+                    <label id="importSaveLabel" class="btn-chip disabled" for="importSaveInput">↑ .sav</label>
+                    <input type="file" id="importSaveInput" accept=".sav" class="visually-hidden" disabled>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <span class="group-title">Controls</span>
+                <ul class="controls-list">
+                    <li><b>D-Pad:</b> Arrows / Stick</li>
+                    <li><b>A / B:</b> A / Z</li>
+                    <li><b>Start / Sel:</b> Enter / Space</li>
+                    <li><b>Quick Save:</b> E / RB</li>
+                    <li><b>Quick Load:</b> Q / LB</li>
+                    <li><b>Rewind:</b> R / LT</li>
+                    <li><b>Fast Fwd:</b> F / RT</li>
                 </ul>
             </div>
-        </div>
+        </aside>
     </div>
 
     <script>
-        // Override the Init function from watboy.js to hook into the new controls
-        function Init() {
-            canvas = document.getElementById("myCanvas");
-            ctx = canvas.getContext("2d");
-            ctx.imageSmoothingEnabled = false;
+        function refreshDemoStatus(message = null) {
+            const hasRom = Boolean(gameboy.romLoaded && gameboy.cpu && gameboy.cpu.MBC);
+            const mbc = hasRom ? gameboy.cpu.MBC : null;
+            const canSave = Boolean(mbc && mbc.hasBattery && mbc.ram && mbc.ram.length > 0);
+            const stateInfo = hasRom ? gameboy.GetSaveStateInfo() : null;
 
-            // Hook up our new controls
-            document.getElementById("enableAudio").addEventListener("change", (evt) => {
+            const statusEl = document.getElementById('demoStateStatus');
+            if (statusEl) {
+                if (!hasRom) statusEl.textContent = 'no ROM loaded';
+                else if (message) statusEl.textContent = message;
+                else if (stateInfo && stateInfo.exists) {
+                    const when = stateInfo.timestamp ? new Date(stateInfo.timestamp).toLocaleTimeString() : 'saved';
+                    statusEl.textContent = `saved (${when})`;
+                } else {
+                    statusEl.textContent = 'none';
+                }
+            }
+
+            document.getElementById('saveStateBtn').disabled = !hasRom;
+            document.getElementById('loadStateBtn').disabled = !hasRom || !(stateInfo && stateInfo.exists);
+            document.getElementById('exportStateBtn').disabled = !hasRom;
+            document.getElementById('importStateInput').disabled = !hasRom;
+            document.getElementById('importStateLabel').classList.toggle('disabled', !hasRom);
+
+            document.getElementById('exportSaveBtn').disabled = !canSave;
+            document.getElementById('importSaveInput').disabled = !canSave;
+            document.getElementById('importSaveLabel').classList.toggle('disabled', !canSave);
+
+            document.getElementById('powerLed').classList.toggle('on', hasRom);
+        }
+
+        function Init() {
+            canvas = document.getElementById('myCanvas');
+            ctx = canvas.getContext('2d');
+            ctx.imageSmoothingEnabled = false;
+            showFPS = false; // Keep demo screen clean
+
+            document.getElementById('enableAudio').addEventListener('change', (evt) => {
                 gameboy.SetAudioEnabled(evt.target.checked);
             });
 
-            document.getElementById("palette-select").addEventListener('change', (ev) => {
+            document.getElementById('palette-select').addEventListener('change', (ev) => {
                 gameboy.SetColorPallete(parseInt(ev.target.value));
+            });
+
+            // Whole-console scale (relative to 160 x 144 base canvas)
+            const scaler = document.getElementById('gbScaler');
+            document.querySelectorAll('#scaleButtons button').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    scaler.style.setProperty('--gb-scale', btn.dataset.scale);
+                    document.querySelectorAll('#scaleButtons button').forEach((b) => b.classList.remove('active'));
+                    btn.classList.add('active');
+                });
+            });
+
+            // Console model switcher (DMG-01 vs Game Boy Pocket)
+            const gbShell = document.getElementById('gbShell');
+            const ledLabel = document.getElementById('ledLabel');
+            const applyModel = (model) => {
+                scaler.dataset.model = model;
+                gbShell.dataset.model = model;
+                if (ledLabel) ledLabel.textContent = model === 'pocket' ? 'POWER' : 'BATTERY';
+                document.querySelectorAll('#modelButtons button').forEach((b) => {
+                    b.classList.toggle('active', b.dataset.model === model);
+                });
+                try { localStorage.setItem('watboy_demo_model', model); } catch {}
+            };
+            let savedModel = 'dmg';
+            try { savedModel = localStorage.getItem('watboy_demo_model') || 'dmg'; } catch {}
+            applyModel(savedModel);
+            document.querySelectorAll('#modelButtons button').forEach((btn) => {
+                btn.addEventListener('click', () => applyModel(btn.dataset.model));
+            });
+
+            // DMG-01 "Play It Loud!" shell edition switcher
+            const applyShell = (name) => {
+                gbShell.dataset.shell = name;
+                document.querySelectorAll('#shellSwatches .swatch').forEach((sw) => {
+                    sw.classList.toggle('active', sw.dataset.shell === name);
+                });
+                try { localStorage.setItem('watboy_demo_shell', name); } catch {}
+            };
+            let savedShell = 'classic';
+            try { savedShell = localStorage.getItem('watboy_demo_shell') || 'classic'; } catch {}
+            applyShell(savedShell);
+            document.querySelectorAll('#shellSwatches .swatch').forEach((sw) => {
+                sw.addEventListener('click', () => applyShell(sw.dataset.shell));
             });
 
             // Input setup
@@ -123,20 +450,147 @@
             Input.SetupMouseEvents(canvas);
             Input.SetupGamepadEvents();
 
-            gameboy.Initialize(canvas, ctx);
+            Input.RegisterAction('QUICK_SAVE', [
+                { type: 'key', code: KEY_E },
+                { type: 'gamepad', code: 'RB' }
+            ]);
+            Input.RegisterAction('QUICK_LOAD', [
+                { type: 'key', code: KEY_Q },
+                { type: 'gamepad', code: 'LB' }
+            ]);
+            Input.RegisterAction('REWIND', [
+                { type: 'key', code: KEY_R },
+                { type: 'gamepad', code: 'LT' }
+            ]);
+            Input.RegisterAction('FAST_FORWARD', [
+                { type: 'key', code: KEY_F },
+                { type: 'gamepad', code: 'RT' }
+            ]);
 
-            // Hook up the ROM loader
+            // Click/touch on the CSS console buttons maps straight into Input.keyboard
+            const dpadCross = document.getElementById('dpadCross');
+            document.querySelectorAll('[data-key]').forEach((el) => {
+                const key = parseInt(el.dataset.key, 10);
+                const dir = el.dataset.dir;
+                const press = (e) => {
+                    e.preventDefault();
+                    Input.keyboard.keydown[key] = true;
+                    Input.keyboard.keypressed[key] = true;
+                    el.classList.add('pressed');
+                    if (dir && dpadCross) dpadCross.classList.add(`tilt-${dir}`);
+                };
+                const release = () => {
+                    Input.keyboard.keyup[key] = true;
+                    Input.keyboard.keypressed[key] = false;
+                    el.classList.remove('pressed');
+                    if (dir && dpadCross) dpadCross.classList.remove(`tilt-${dir}`);
+                };
+                el.addEventListener('pointerdown', press);
+                el.addEventListener('pointerup', release);
+                el.addEventListener('pointerleave', release);
+                el.addEventListener('pointercancel', release);
+            });
+
+            gameboy.Initialize(canvas, ctx);
+            gameboy.SetColorPallete(1); // Default to classic DMG-01 palette
+
+            // Hook up save state helpers for hotkeys + buttons
+            let toastTimer = null;
+            const showFeedback = (msg) => {
+                refreshDemoStatus(msg);
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => refreshDemoStatus(), 2500);
+            };
+
+            window.quickSaveState = () => {
+                if (!gameboy.romLoaded) return;
+                const res = gameboy.SaveStateToStorage();
+                showFeedback(res.ok ? 'state saved!' : res.error);
+            };
+            window.quickLoadState = () => {
+                if (!gameboy.romLoaded) return;
+                const res = gameboy.LoadStateFromStorage();
+                showFeedback(res.ok ? 'state loaded!' : res.error);
+            };
+
+            document.getElementById('saveStateBtn').addEventListener('click', window.quickSaveState);
+            document.getElementById('loadStateBtn').addEventListener('click', window.quickLoadState);
+
+            document.getElementById('exportStateBtn').addEventListener('click', () => {
+                const exported = gameboy.ExportSaveStateFile();
+                if (!exported) return;
+                const blob = new Blob([exported.data], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = exported.filename;
+                a.click();
+                URL.revokeObjectURL(url);
+                showFeedback('state downloaded!');
+            });
+
+            document.getElementById('importStateInput').addEventListener('change', (event) => {
+                const file = event.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const res = gameboy.ImportSaveStateFile(e.target.result);
+                    if (!res.ok) alert(res.error);
+                    showFeedback(res.ok ? 'state loaded!' : res.error);
+                    event.target.value = '';
+                };
+                reader.readAsText(file);
+            });
+
+            document.getElementById('exportSaveBtn').addEventListener('click', () => {
+                const exported = gameboy.ExportSave();
+                if (!exported) return;
+                const blob = new Blob([exported.data], { type: 'application/octet-stream' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = exported.filename;
+                a.click();
+                URL.revokeObjectURL(url);
+            });
+
+            document.getElementById('importSaveInput').addEventListener('change', (event) => {
+                const file = event.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const data = new Uint8Array(e.target.result);
+                    if (gameboy.romLoaded) {
+                        gameboy.cpu.MBC?._cancelPendingSave?.();
+                        gameboy.LoadRom(gameboy.romLoaded);
+                        gameboy.ImportSave(data);
+                        Start();
+                    } else {
+                        gameboy.ImportSave(data);
+                    }
+                    refreshDemoStatus('save imported!');
+                    event.target.value = '';
+                };
+                reader.readAsArrayBuffer(file);
+            });
+
+            // ROM loader
             document.getElementById('fileInput').addEventListener('change', (event) => {
-                loadROM(event.target.files[0], () => {
+                const file = event.target.files[0];
+                if (!file) return;
+                loadROM(file, () => {
                     if (requestAnimationFrameID !== -1) {
                         cancelAnimationFrame(requestAnimationFrameID);
                     }
-                    Start(); // This function is in watboy.js
-                    requestAnimationFrameID = requestAnimationFrame(Loop); // This function is also in watboy.js
+                    refreshDemoStatus();
+                    Start();
+                    requestAnimationFrameID = requestAnimationFrame(Loop);
                 });
             });
+
+            refreshDemoStatus();
         }
-        // The rest of watboy.js will work as is, we just need to call our new Init.
+
         window.onload = Init;
     </script>
 </body>
