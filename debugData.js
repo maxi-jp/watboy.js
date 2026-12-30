@@ -67,6 +67,7 @@ function updateDebugData() {
 
     if (debugData.saveStatus) {
         const mbc = gameboy.cpu.MBC;
+        const canSave = Boolean(mbc && mbc.hasBattery && mbc.ram && mbc.ram.length > 0);
         let saveText = 'no ROM loaded';
         if (mbc) {
             if (!mbc.hasBattery) {
@@ -78,6 +79,13 @@ function updateDebugData() {
             }
         }
         debugData.saveStatus.innerText = saveText;
+
+        const exportBtn = document.getElementById('exportSaveBtn');
+        const importInput = document.getElementById('importSaveInput');
+        const importLabel = document.getElementById('importSaveLabel');
+        if (exportBtn) exportBtn.disabled = !canSave;
+        if (importInput) importInput.disabled = !canSave;
+        if (importLabel) importLabel.classList.toggle('disabled', !canSave);
     }
 }
 

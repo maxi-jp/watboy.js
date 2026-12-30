@@ -93,6 +93,11 @@
                     <div class="status-row" id="savegame">
                         <div class="status-label">Save (localStorage)</div>
                         <span id="save_status" class="status-box">no ROM loaded</span>
+                        <div class="save-actions">
+                            <button type="button" id="exportSaveBtn" class="btn-secondary" disabled>Download .sav</button>
+                            <label id="importSaveLabel" class="btn-secondary disabled" for="importSaveInput">Upload .sav</label>
+                            <input type="file" id="importSaveInput" accept=".sav" class="visually-hidden" disabled>
+                        </div>
                     </div>
 
                     <div class="status-row" id="serial">

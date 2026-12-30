@@ -82,4 +82,23 @@ class GameBoy {
             this.apu.SetEnabled(enabled);
         }
     }
+
+    ExportSave() {
+        const mbc = this.cpu && this.cpu.MBC;
+        if (!mbc || !mbc.hasBattery || !mbc.ram || mbc.ram.length === 0) {
+            return null;
+        }
+        return {
+            filename: `${mbc.saveKey.replace(/^watboy_sav_/, '')}.sav`,
+            data: mbc.ExportSRAM()
+        };
+    }
+
+    ImportSave(data) {
+        const mbc = this.cpu && this.cpu.MBC;
+        if (!mbc || !mbc.hasBattery || !mbc.ram || mbc.ram.length === 0) {
+            return false;
+        }
+        return mbc.ImportSRAM(data);
+    }
 }

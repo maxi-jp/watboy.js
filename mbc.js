@@ -134,10 +134,19 @@ class MBC {
         return this.ram ? new Uint8Array(this.ram) : new Uint8Array(0);
     }
 
+    _cancelPendingSave() {
+        if (this._saveTimer !== null) {
+            clearTimeout(this._saveTimer);
+            this._saveTimer = null;
+        }
+        this._ramDirty = false;
+    }
+
     ImportSRAM(data) {
         if (!this.ram || this.ram.length === 0 || !data) {
             return false;
         }
+        this._cancelPendingSave();
         const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
         this.ram.fill(0);
         this.ram.set(bytes.subarray(0, this.ram.length));

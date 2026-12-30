@@ -87,6 +87,43 @@ function Init() {
         // setInterval(Loop, 1);
         requestAnimationFrameID = requestAnimationFrame(Loop);
     }));
+
+    document.getElementById('exportSaveBtn')?.addEventListener('click', () => {
+        const exported = gameboy.ExportSave();
+        if (!exported) {
+            return;
+        }
+        const blob = new Blob([exported.data], { type: 'application/octet-stream' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = exported.filename;
+        a.click();
+        URL.revokeObjectURL(url);
+    });
+
+    document.getElementById('importSaveInput')?.addEventListener('change', (event) => {
+        const file = event.target.files[0];
+        if (!file) {
+            return;
+        }
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const data = new Uint8Array(e.target.result);
+            if (gameboy.romLoaded) {
+                gameboy.cpu.MBC?._cancelPendingSave?.();
+                gameboy.LoadRom(gameboy.romLoaded);
+                gameboy.ImportSave(data);
+                Start();
+                updateDebugData();
+            }
+            else if (gameboy.ImportSave(data)) {
+                updateDebugData();
+            }
+            event.target.value = '';
+        };
+        reader.readAsArrayBuffer(file);
+    });
 }
 
 function Start() {
@@ -154,16 +191,16 @@ function Draw(/** @type {CanvasRenderingContext2D} */ctx) {
 }
 
 function DrawStats(ctx) {
-    ctx.fillStyle = "rgba(0, 0, 0, 0.5)";
-    ctx.fillRect(2, 2, 132, 54);
+    ctx.fillStyle = "rgba(0, 0, 0, 0.66)";
+    ctx.fillRect(0, 0, 120, 32);
 
     ctx.fillStyle = "white";
     ctx.textAlign = "start";
-    ctx.font = "12px Comic Sans MS regular";
+    ctx.font = "10px Consolas regular";
 
-    ctx.fillText("FPS: " + fps, 6, 14);
-    ctx.fillText("FPS (dt): " + (1 / globalDT).toFixed(2), 6, 32);
-    ctx.fillText("deltaTime (ms): " + (globalDT * 1000).toFixed(2), 6, 50);
+    ctx.fillText("FPS: " + fps, 2, 8);
+    ctx.fillText("FPS (dt): " + (1 / globalDT).toFixed(2), 2, 18);
+    ctx.fillText("deltaTime (ms): " + (globalDT * 1000).toFixed(2), 2, 28);
 }
 
 async function loadBIOS(BIOSPath, onload) {

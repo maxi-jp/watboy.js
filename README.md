@@ -58,6 +58,19 @@ node run_tests.js all      # All suites
 | MBC1 | **12 / 13** PASS | Only `multicart_rom_8Mb.gb` (MBC1M) times out |
 | MBC2 | **1 / 7** PASS | Only `bits_unused.gb` passes; MBC2 is not implemented yet |
 
+### Mooneye Acceptance (`16 / 66` passing)
+
+Passing DMG-ABC acceptance tests:
+- `bits/mem_oam.gb`, `bits/reg_f.gb`
+- `boot_regs-dmgABC.gb`
+- `div_timing.gb`, `ei_timing.gb`, `rapid_di_ei.gb`, `reti_intr_timing.gb`
+- `halt_ime0_ei.gb`, `halt_ime1_timing.gb`, `if_ie_registers.gb`
+- `instr/daa.gb`
+- `oam_dma/basic.gb`, `oam_dma/reg_read.gb`
+- `timer/tim00_div_trigger.gb`, `timer/tim01.gb`, `timer/tim11_div_trigger.gb`
+
+Most remaining acceptance tests (e.g. `*_timing.gb`, `ppu/*`, `timer/*`, `oam_dma_*`) time out because they require M-cycle accurate sub-instruction timing, DMA bus restrictions, or STAT IRQ blocking.
+
 ## TODO
 
 -   [ ] Better audio support (AudioWorklet, ring buffer, bipolar balance, Ch3 pitch, NR51 panning, and Ch4 timing done; further accuracy/stereo output remaining).
