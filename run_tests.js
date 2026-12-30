@@ -159,6 +159,7 @@ function runMooneyeRom(romPath, maxFrames = 600) {
                 cycles = gb.cpu.RunStep();
                 gb.cpu.steps++;
             }
+            gb.cpu.UpdateDMA(cycles);
             gb.timer.Update(cycles);
             gb.gpu.Update(cycles);
             gb.joypad.Update();

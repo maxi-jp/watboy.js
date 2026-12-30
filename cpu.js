@@ -431,11 +431,17 @@ class GameBoyCPU {
         this.stopEnabled = false;
         this.haltEnabled = false;
         this.imeCounter = 0;
+        this.dmaCycles = 0;
         this.PCJumped = false;
         this.lastInstructionSize = 0;
     }
 
     WriteMemory(address, value) {
+        // During active OAM DMA, CPU writes to OAM (0xFE00-0xFE9F) are ignored
+        if (this.dmaCycles > 0 && address >= 0xFE00 && address <= 0xFE9F) {
+            return;
+        }
+
         // ROM area (0x0000-0x7FFF). Writes to this area are either ignored
         // OR used for MBC bank switching
         if (address < 0x8000) {
@@ -539,6 +545,11 @@ class GameBoyCPU {
         // Unused bits 5-7 of IF (0xFF0F) always read as 1 on DMG
         if (address === 0xFF0F) {
             return this.memory[0xFF0F] | 0xE0;
+        }
+
+        // During active OAM DMA, CPU reads from OAM (0xFE00-0xFE9F) return 0xFF
+        if (this.dmaCycles > 0 && address >= 0xFE00 && address <= 0xFE9F) {
+            return 0xFF;
         }
 
         return this.memory[address];
@@ -760,12 +771,19 @@ class GameBoyCPU {
     DoDMATransfer(value) {
         this.memory[0xFF46] = value;
         const sourceAddress = value << 8;
-        // The transfer copies 160 bytes from source to OAM (0xFE00 - 0xFE9F)
+        // Temporarily clear dmaCycles while copying so restarting DMA reads cleanly
+        this.dmaCycles = 0;
         for (let i = 0; i < 0xA0; i++) {
             this.memory[0xFE00 + i] = this.ReadMemory(sourceAddress + i);
         }
-        // The DMA transfer stalls the CPU for 160 machine cycles (640 T-cycles)
+        // OAM DMA runs for 160 machine cycles (640 T-cycles)
         this.dmaCycles = 640;
+    }
+
+    UpdateDMA(cycles) {
+        if (this.dmaCycles > 0) {
+            this.dmaCycles = Math.max(0, this.dmaCycles - cycles);
+        }
     }
 
     PrintRegisters() {

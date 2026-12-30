@@ -69,6 +69,7 @@ class GameBoy {
             }
 
             // Update hardware components (they may set interrupt flags)
+            this.cpu.UpdateDMA(cycles);
             this.timer.Update(cycles);
             this.gpu.Update(cycles);
             this.apu.Update(cycles);
