@@ -5,28 +5,47 @@ Test it on https://maxi-jp.github.io/watboy.js/
 
 ## Features
 
-*   **CPU:** Fairly accurate Sharp LR35902 (DMG-CPU) core.
-    *   Passes many of Blargg's CPU instruction test ROMs.
-    *   Handles Timer and V-Blank interrupts.
+*   **CPU:** Sharp LR35902 (DMG-CPU) core.
+    *   Passes Blargg's `cpu_instrs.gb` (all 11 sub-tests), `instr_timing.gb`, and `halt_bug.gb`.
+    *   Handles V-Blank, LCD STAT, Timer, and Joypad interrupts, plus accurate `EI`/`RETI` delays and multi-byte `HALT` bug behavior.
 *   **PPU (GPU):** Emulates the Picture Processing Unit.
-    *   Renders background, window, and sprites.
-    *   Correctly follows PPU mode timings (H-Blank, V-Blank, OAM-Scan, Drawing).
-    *   Switchable color palettes.
-*   **Audio Processing Unit (APU) support:** experimental audio playback.
+    *   Renders background, window, and sprites with proper LCD-off halt/reset behavior.
+    *   Double-buffered `displayBuffer` presented at V-Blank for tear-free rendering.
+    *   Switchable color palettes (Pocket, DMG-01, Hollow, Muddysand, WhishGB) and 1x–4x pixelated scaling.
+*   **APU (Audio):**
+    *   All 4 DMG channels (2 square, programmable wave, LFSR noise).
+    *   `AudioWorkletNode` output backed by an $O(1)$ `Float32Array` ring buffer (with `ScriptProcessorNode` fallback).
+    *   Bipolar channel balancing, `NR50`/`NR51` volume & panning mix, accurate Ch3 wave pitch, and T-cycle Ch4 noise timing.
 *   **Cartridge Support:**
     *   ROM-only cartridges.
-    *   MBC1, MBC3 (with RTC), and MBC5 cartridges.
-    *   Battery-backed SRAM persistence via `localStorage` (`ExportSRAM`/`ImportSRAM` helpers included).
-*   **Input Handling:** Uses the input system from [spark.js](https://github.com/maxi-jp/HTML5_Engine) (`input.js`), supporting keyboard and gamepad mapping (Xbox, standard, and 8BitDo controllers).
-*   **Debugging:**
-    *   Live register and memory value display.
-    *   Serial port output for test ROMs.
+    *   MBC1, MBC3 (with RTC latching & persistence), and MBC5 cartridges.
+    *   Battery-backed SRAM persistence via `localStorage` plus `.sav` download/upload in the UI.
+*   **Save States, Rewind & Fast Forward:**
+    *   Full console snapshots (CPU, MBC/RTC, Timer, PPU, APU, Joypad) saved to `localStorage` or downloaded/uploaded as `.state` files with ROM identity verification.
+    *   In-memory rewind ring buffer (~9 seconds at 3x speed) and hold-to-fast-forward (3x).
+*   **Input Handling:** Uses the input system from [spark.js](https://github.com/maxi-jp/HTML5_Engine) (`input.js`), supporting keyboard, mouse/touch, and gamepad mapping (Xbox, standard, and 8BitDo controllers).
+*   **UI & Demo Pages:**
+    *   `index.html`: Dark 2-column test bench with live register, flag, last-instruction, serial output, and save status display.
+    *   `demo.html`: Interactive CSS **DMG-01** & **Game Boy Pocket (MGB-001)** skins built at exact 1:1 (`160 × 144`) canvas proportions, with 11 shell editions (including Clear & Atomic Purple with inline SVG PCB internals), 3D rocking D-pad, clickable/touchable controls, and unified scaling (`1x` / `1.5x` / `2x`).
 
 ## How to Use
 
-1.  Open `index.html` in a modern web browser.
-2.  Use the "Choose File" button to select a Game Boy ROM file (`.gb`).
-3.  The game should start automatically.
+1.  Open `demo.html` (console skins) or `index.html` (debug test bench) in a modern web browser.
+2.  Click **Load ROM** and select a Game Boy ROM file (`.gb`).
+3.  Play with keyboard, gamepad, or the on-screen console buttons in `demo.html`.
+
+### Controls
+
+| Action | Keyboard | Gamepad |
+| --- | --- | --- |
+| D-Pad | Arrow Keys | D-Pad / Left Stick |
+| A / B | `A` / `Z` | Right / Bottom face button |
+| Start / Select | `Enter` / `Space` | `Start` / `Back` |
+| Quick Save / Quick Load | `E` / `Q` | `RB` / `LB` |
+| Rewind (hold) | `R` | `LT` |
+| Fast Forward (3x, hold) | `F` | `RT` |
+| Run / Pause (`index.html`) | `S` | — |
+| Step Frame (`index.html`) | `D` | — |
 
 ## Test Suite Results
 
@@ -74,7 +93,9 @@ Most remaining acceptance tests (e.g. `*_timing.gb`, `ppu/*`, `timer/*`, `oam_dm
 ## TODO
 
 -   [ ] Better audio support (AudioWorklet, ring buffer, bipolar balance, Ch3 pitch, NR51 panning, and Ch4 timing done; further accuracy/stereo output remaining).
+-   [ ] M-cycle accurate memory/timer/PPU timing (for Blargg `mem_timing.gb` and more Mooneye acceptance tests).
+-   [ ] OAM DMA stall/bus restrictions and `MBC2` / `MBC1M` multicart support.
 -   [x] Gamepad input mapping (via [spark.js](https://github.com/maxi-jp/HTML5_Engine)'s input system).
 -   [x] Support for more advanced Memory Bank Controllers (MBC3, MBC5).
--   [x] Save data (SRAM) persistence.
--   [x] Save states (snapshots) and rewind functionality.
+-   [x] Save data (SRAM) persistence (`.sav` download/upload + `localStorage`).
+-   [x] Save states (snapshots), quick save/load, rewind, and fast forward.
