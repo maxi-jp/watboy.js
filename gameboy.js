@@ -8,6 +8,15 @@ class GameBoy {
         this.joypad = null;
         this.apu = null;
         this.romLoaded = null;
+
+        // Rewind ring buffer (captures 1 snapshot every 3 frames, ~9s at 60 FPS)
+        this.rewindEnabled = true;
+        this.rewindInterval = 3;
+        this.rewindMaxSnapshots = 180;
+        this.rewindBuffer = new Array(this.rewindMaxSnapshots);
+        this.rewindHead = 0;
+        this.rewindCount = 0;
+        this.rewindFrameCounter = 0;
     }
 
     Initialize(canvas, ctx) {
@@ -27,11 +36,20 @@ class GameBoy {
         this.apu.Initialize(); // Initialize audio context on ROM load
         this.cpu.LoadROM(romData);
         this.cpu.Start(); // Start the emulation
+        this.ClearRewindBuffer();
 
         // this.cpu.PrintRegisters();
     }
 
     RunFrame() {
+        if (this.rewindEnabled) {
+            this.rewindFrameCounter++;
+            if (this.rewindFrameCounter >= this.rewindInterval) {
+                this.rewindFrameCounter = 0;
+                this.PushRewindSnapshot();
+            }
+        }
+
         const cyclesPerFrame = 70224; // Number of CPU cycles per frame
         let totalCycles = 0;
 
@@ -241,18 +259,59 @@ class GameBoy {
         }
     }
 
+    ClearRewindBuffer() {
+        this.rewindBuffer.fill(null);
+        this.rewindHead = 0;
+        this.rewindCount = 0;
+        this.rewindFrameCounter = 0;
+    }
+
+    PushRewindSnapshot() {
+        const snap = this.CaptureSnapshot();
+        if (!snap)
+            return;
+
+        this.rewindBuffer[this.rewindHead] = snap;
+        this.rewindHead = (this.rewindHead + 1) % this.rewindMaxSnapshots;
+        if (this.rewindCount < this.rewindMaxSnapshots) {
+            this.rewindCount++;
+        }
+    }
+
+    RewindStep() {
+        if (this.rewindCount === 0) {
+            return false;
+        }
+
+        this.rewindHead = (this.rewindHead - 1 + this.rewindMaxSnapshots) % this.rewindMaxSnapshots;
+        const snap = this.rewindBuffer[this.rewindHead];
+        this.rewindBuffer[this.rewindHead] = null;
+        this.rewindCount--;
+        this.rewindFrameCounter = 0;
+
+        return this.RestoreSnapshot(snap);
+    }
+
     LoadStateFromStorage() {
         const key = this.GetSaveStateKey();
         if (!key || typeof localStorage === 'undefined') {
             return { ok: false, error: 'No ROM loaded.' };
         }
+
         const raw = localStorage.getItem(key);
         if (!raw) {
             return { ok: false, error: 'No save state found in localStorage.' };
         }
+
         const parsed = this.DeserializeSaveState(raw);
-        if (!parsed.ok) return parsed;
+        if (!parsed.ok)
+            return parsed;
+
+        if (this.rewindEnabled) {
+            this.PushRewindSnapshot(); // Allow rewinding out of an accidental quick-load
+        }
         this.RestoreSnapshot(parsed.snapshot);
+        
         return { ok: true, timestamp: parsed.timestamp };
     }
 

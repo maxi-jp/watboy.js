@@ -10,6 +10,7 @@ var continousRun = true;
 var showFPS = true;
 var audioEnabled = true;
 var canvasScale = 1;
+var isRewinding = false;
 
 var romInput = null;
 
@@ -76,6 +77,10 @@ function Init() {
     Input.RegisterAction('QUICK_LOAD', [
         { type: 'key', code: KEY_Q },
         { type: 'gamepad', code: 'LB' }
+    ]);
+    Input.RegisterAction('REWIND', [
+        { type: 'key', code: KEY_R },
+        { type: 'gamepad', code: 'LT' }
     ]);
 
     gameboy.Initialize(canvas, ctx);
@@ -237,8 +242,15 @@ function Loop(currentTime) {
     if (Input.GetActionDown('QUICK_LOAD') && window.quickLoadState)
         window.quickLoadState();
 
+    isRewinding = Input.GetAction('REWIND');
+
     while (acumDelta >= GB_FRAME_TIME) {
-        if (continousRun || Input.IsKeyDown(KEY_D)) {
+        if (isRewinding) {
+            if (gameboy.RewindStep()) {
+                updateDebugData();
+            }
+        }
+        else if (continousRun || Input.IsKeyDown(KEY_D)) {
             // Update the emulators state
             Update();
         }
@@ -265,6 +277,15 @@ function Draw(/** @type {CanvasRenderingContext2D} */ctx) {
 
     if (showFPS)
         DrawStats(ctx);
+
+    if (isRewinding) {
+        ctx.fillStyle = "rgba(0, 0, 0, 0.65)";
+        ctx.fillRect(canvas.width - 66, 2, 64, 18);
+        ctx.fillStyle = "#5b8cff";
+        ctx.textAlign = "right";
+        ctx.font = "bold 11px monospace";
+        ctx.fillText("<< REWIND", canvas.width - 6, 15);
+    }
 }
 
 function DrawStats(ctx) {
@@ -273,7 +294,7 @@ function DrawStats(ctx) {
 
     ctx.fillStyle = "white";
     ctx.textAlign = "start";
-    ctx.font = "10px Consolas regular";
+    ctx.font = "regular 10px monospace";
 
     ctx.fillText("FPS: " + fps, 2, 8);
     ctx.fillText("FPS (dt): " + (1 / globalDT).toFixed(2), 2, 18);

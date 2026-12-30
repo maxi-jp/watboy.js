@@ -77,4 +77,4 @@ Most remaining acceptance tests (e.g. `*_timing.gb`, `ppu/*`, `timer/*`, `oam_dm
 -   [x] Gamepad input mapping (via [spark.js](https://github.com/maxi-jp/HTML5_Engine)'s input system).
 -   [x] Support for more advanced Memory Bank Controllers (MBC3, MBC5).
 -   [x] Save data (SRAM) persistence.
--   [ ] Save states (snapshots) and rewind functionality.
+-   [x] Save states (snapshots) and rewind functionality.
